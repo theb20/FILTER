@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { KeyRound, LogOut, Mail, MapPin, Monitor, ShieldCheck, Smartphone, Tablet } from "lucide-react";
+import { BellRing, KeyRound, LogOut, Mail, MapPin, Monitor, ShieldCheck, Smartphone, Tablet } from "lucide-react";
 import { useI18n } from "../../i18n/i18nContext.js";
 import { useNotify } from "../../configurations/notificationContext.js";
 import { useAuth } from "../../store/authStore.js";
@@ -16,12 +16,80 @@ export default function SecurityPanel({ user }) {
   return (
     <div className="space-y-4">
       <Devices />
+      <MailAlerts user={user} />
       <LoginActivity />
       <div className="grid gap-4 lg:grid-cols-2">
         <PasswordCard />
         <EmailCard user={user} />
       </div>
     </div>
+  );
+}
+
+// Carte « Alertes par e-mail ». Un SEUL réglage est modifiable : l'e-mail envoyé à chaque connexion.
+//
+// Les alertes de sécurité (mot de passe modifié, double authentification, appareils déconnectés, connexion
+// depuis un nouvel appareil) ne sont PAS désactivables, et la carte le dit au lieu de le taire : une personne
+// qui cherche un interrupteur introuvable doit comprendre pourquoi il n'existe pas.
+//
+// L'enregistrement est IMMÉDIAT, sans bouton « enregistrer » : un réglage de sécurité à moitié enregistré est
+// pire que pas de réglage du tout. En cas d'échec, l'interrupteur revient à son état réel.
+function MailAlerts({ user }) {
+  const { t } = useI18n();
+  const notify = useNotify();
+  const call = useAuth((s) => s.call);
+  const setUser = useAuth((s) => s.setUser);
+  const [on, setOn] = useState(Boolean(user?.loginEmailAlerts));
+  const [busy, setBusy] = useState(false);
+
+  // L'état du serveur reste la référence : une connexion sur un autre appareil peut l'avoir changé.
+  useEffect(() => { setOn(Boolean(user?.loginEmailAlerts)); }, [user?.loginEmailAlerts]);
+
+  const toggle = async () => {
+    const next = !on;
+    setBusy(true);
+    setOn(next); // retour immédiat au geste ; annulé plus bas si le serveur refuse
+    const r = await call("/me/login-alerts", { method: "PUT", body: { enabled: next } });
+    setBusy(false);
+    if (!r.ok) {
+      setOn(!next);
+      return notify(t("profile.err.generic"), "error");
+    }
+    const saved = Boolean(r.data?.enabled);
+    setOn(saved);
+    if (user) setUser({ ...user, loginEmailAlerts: saved });
+    notify(t(saved ? "profile.sec.mailLoginOn" : "profile.sec.mailLoginOff"), "success");
+  };
+
+  const always = ["mailNewDevice", "mailPassword", "mailTwoFactor", "mailSessions"];
+
+  return (
+    <section className={card} aria-labelledby="mail-title">
+      <h2 id="mail-title" className={cardTitle}><BellRing size={20} aria-hidden="true" /> {t("profile.sec.mailTitle")}</h2>
+      <p className="mt-1 text-sm text-gray-600">{t("profile.sec.mailLead")}</p>
+      <ul className="mt-4 divide-y divide-gray-100">
+        <li className="flex items-start justify-between gap-4 py-3">
+          <label htmlFor="mail-login" className="cursor-pointer">
+            <span className="font-semibold text-night">{t("profile.sec.mailLogin")}</span>
+            <span className="block text-sm text-gray-600">{t("profile.sec.mailLoginD")}</span>
+          </label>
+          <button id="mail-login" type="button" role="switch" aria-checked={on} disabled={busy} onClick={toggle}
+            className={`relative mt-1 h-6 w-11 shrink-0 rounded-full transition disabled:opacity-60 ${on ? "bg-green-600" : "bg-gray-300"}`}>
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
+          </button>
+        </li>
+        {always.map((k) => (
+          <li key={k} className="flex items-start justify-between gap-4 py-3">
+            <span>
+              <span className="font-semibold text-night">{t(`profile.sec.${k}`)}</span>
+              <span className="block text-sm text-gray-600">{t(`profile.sec.${k}D`)}</span>
+            </span>
+            <span className="shrink-0 text-sm font-medium text-gray-500">{t("profile.sec.mailAlways")}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs text-gray-500">{t("profile.sec.mailNote")}</p>
+    </section>
   );
 }
 

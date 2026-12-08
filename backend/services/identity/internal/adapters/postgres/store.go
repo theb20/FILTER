@@ -91,7 +91,7 @@ func notFound(err error) error {
 // ── UserRepo ────────────────────────────────────────────────────────────────
 
 const userCols = `u.id::text, u.email, u.password_hash, u.email_verified, u.kind, u.first_name, u.last_name, u.locale,
-	u.preferred_currency, u.status, u.created_at, u.phone, c.id::text, c.legal_name, c.tax_id, c.country, c.approved, c.status, c.rejection_reason, c.decided_at, c.job_title`
+	u.preferred_currency, u.status, u.created_at, u.phone, u.login_email_alerts, c.id::text, c.legal_name, c.tax_id, c.country, c.approved, c.status, c.rejection_reason, c.decided_at, c.job_title`
 const userFrom = ` FROM users u LEFT JOIN companies c ON c.id = u.company_id `
 
 func scanUser(row pgx.Row) (*domain.User, error) {
@@ -100,7 +100,7 @@ func scanUser(row pgx.Row) (*domain.User, error) {
 	var approved *bool
 	var decided *time.Time
 	if err := row.Scan(&u.ID, &u.Email, &u.PasswordHash, &u.EmailVerified, &u.Kind, &u.FirstName, &u.LastName, &u.Locale,
-		&u.PreferredCurrency, &u.Status, &u.CreatedAt, &u.Phone, &cid, &legal, &tax, &country, &approved, &cstatus, &creason, &decided, &cjob); err != nil {
+		&u.PreferredCurrency, &u.Status, &u.CreatedAt, &u.Phone, &u.LoginEmailAlerts, &cid, &legal, &tax, &country, &approved, &cstatus, &creason, &decided, &cjob); err != nil {
 		return nil, notFound(err)
 	}
 	if cid != nil {
@@ -156,8 +156,8 @@ func (s *Store) ByID(ctx context.Context, id string) (*domain.User, error) {
 func (s *Store) Update(ctx context.Context, u *domain.User) error {
 	return s.Do(ctx, func(ctx context.Context) error {
 		db := s.q(ctx)
-		tag, err := db.Exec(ctx, `UPDATE users SET email=$9, password_hash=$2, email_verified=$3, first_name=$4, last_name=$5, locale=$6, preferred_currency=$7, status=$8, phone=$10 WHERE id=$1`,
-			u.ID, u.PasswordHash, u.EmailVerified, u.FirstName, u.LastName, u.Locale, u.PreferredCurrency, u.Status, u.Email, u.Phone)
+		tag, err := db.Exec(ctx, `UPDATE users SET email=$9, password_hash=$2, email_verified=$3, first_name=$4, last_name=$5, locale=$6, preferred_currency=$7, status=$8, phone=$10, login_email_alerts=$11 WHERE id=$1`,
+			u.ID, u.PasswordHash, u.EmailVerified, u.FirstName, u.LastName, u.Locale, u.PreferredCurrency, u.Status, u.Email, u.Phone, u.LoginEmailAlerts)
 		if err != nil {
 			if isUnique(err) {
 				return application.ErrEmailTaken

@@ -23,6 +23,7 @@ const Privacy = lazy(() => import("./assets/pages/privacy.jsx"));
 const OAuthCallback = lazy(() => import("./assets/pages/oauthCallback.jsx"));
 const WebResult = lazy(() => import("./assets/pages/webResult.jsx"));
 const VerifyEmail = lazy(() => import("./assets/pages/verifyEmail.jsx"));
+const ConfirmEmailChange = lazy(() => import("./assets/pages/confirmEmailChange.jsx"));
 const InfoPage = lazy(() => import("./assets/pages/info.jsx"));
 const Brands = lazy(() => import("./assets/pages/brands.jsx"));
 const Blog = lazy(() => import("./assets/pages/blog.jsx"));
@@ -69,6 +70,7 @@ function App() {
               <Route path="/oauth/callback" element={<OAuthCallback />} />
               <Route path="/web/:id" element={<WebResult />} />
               <Route path="/verify-email" element={<VerifyEmail />} />
+              <Route path="/confirm-email-change" element={<ConfirmEmailChange />} />
               <Route path="/basket" element={<Basket />} />
               <Route path="/category" element={<Category />} />
               <Route path="/contact" element={<Contact />} />

@@ -68,8 +68,12 @@ type Rule struct {
 	// Tout message de cette table est transactionnel par construction : il naît d'un événement, jamais d'une campagne.
 	// Les envois de newsletter, eux, ne passent pas par ici et respectent la désinscription.
 	Mandatory bool
-	Status    Status
-	Why       string // la raison d'être de la règle, en une ligne : sert la relecture et le backoffice
+	// VariantField : nom d'un champ de l'événement qui CHOISIT le gabarit. La clé effective devient
+	// « TemplateKey#valeur ». Sert quand un même événement mérite deux messages différents — activer et
+	// désactiver la double authentification ne se disent pas de la même façon.
+	VariantField string
+	Status       Status
+	Why          string // la raison d'être de la règle, en une ligne : sert la relecture et le backoffice
 }
 
 // Sujets des événements. Les huit premiers sont publiés par identity aujourd'hui ; les suivants sont déclarés au
@@ -84,6 +88,11 @@ const (
 	EvEmailChangeDone     = "identity.email_change_confirmed.v1"
 	EvStaffInvitation     = "identity.staff_invitation_requested.v1"
 	EvStaffTwoFactorReset = "identity.staff_two_factor_reset.v1"
+	EvNewDeviceLogin      = "identity.new_device_login_alert_requested.v1"
+	EvPasswordChanged     = "identity.password_changed.v1"
+	EvTwoFactorChanged    = "identity.two_factor_changed.v1"
+	EvSessionsRevoked     = "identity.sessions_revoked.v1"
+	EvLoginSucceeded      = "identity.login_succeeded.v1"
 
 	// ── identity (déclarés, pas encore publiés) ──────────────────────────────
 	EvUserRegistered = "identity.user_registered.v1"
@@ -143,6 +152,31 @@ var Rules = []Rule{
 		Why: "Alerte de sécurité : le titulaire doit pouvoir réagir à une série d'échecs.",
 	},
 	{
+		Event: EvNewDeviceLogin, TemplateKey: "account.new_device_login",
+		To: ToEventField, Field: "email", Mandatory: true, Status: Live,
+		Why: "Connexion depuis un appareil inconnu : le lien permet de tout déconnecter en un geste.",
+	},
+	{
+		Event: EvPasswordChanged, TemplateKey: "account.password_changed",
+		To: ToEventField, Field: "email", Mandatory: true, VariantField: "reason", Status: Live,
+		Why: "Sans cette alerte, un compte volé voit son mot de passe remplacé en silence.",
+	},
+	{
+		Event: EvTwoFactorChanged, TemplateKey: "account.two_factor_changed",
+		To: ToEventField, Field: "email", Mandatory: true, VariantField: "enabled", Status: Live,
+		Why: "Désactiver la double authentification est l'étape habituelle d'une prise de contrôle ; le gabarit traite l'activation et la désactivation.",
+	},
+	{
+		Event: EvSessionsRevoked, TemplateKey: "account.sessions_revoked",
+		To: ToEventField, Field: "email", Mandatory: true, VariantField: "scope", Status: Live,
+		Why: "Une déconnexion que le titulaire n'a pas demandée signale un accès par quelqu'un d'autre.",
+	},
+	{
+		Event: EvLoginSucceeded, TemplateKey: "account.login_succeeded",
+		To: ToEventField, Field: "email", Mandatory: true, Status: Live,
+		Why: "Connexion réussie. SEUL message de cette table que la personne peut désactiver (users.login_email_alerts) : son volume le rend facile à ignorer, au détriment des vraies alertes.",
+	},
+	{
 		Event: EvEmailChangeRequest, TemplateKey: "account.email_change_verify",
 		To: ToEventField, Field: "new_email", Mandatory: true, Status: Live,
 		Why: "Vérifie que la NOUVELLE adresse appartient bien au titulaire avant la bascule.",
@@ -183,7 +217,7 @@ var Rules = []Rule{
 	},
 	{
 		Event: EvOrderPaid, TemplateKey: "order.paid",
-		To: ToOrderCustomer, Mandatory: true, Status: Planned,
+		To: ToEventField, Field: "customer_email", Mandatory: true, Status: Planned,
 		Why: "Confirme l'encaissement et déclenche la préparation.",
 	},
 	{
@@ -203,12 +237,12 @@ var Rules = []Rule{
 	},
 	{
 		Event: EvPaymentFailed, TemplateKey: "payment.failed",
-		To: ToOrderCustomer, Mandatory: true, Status: Planned,
+		To: ToEventField, Field: "customer_email", Mandatory: true, Status: Planned,
 		Why: "Le paiement a échoué : le client doit pouvoir réessayer avant expiration.",
 	},
 	{
 		Event: EvRefundSucceeded, TemplateKey: "payment.refund_succeeded",
-		To: ToOrderCustomer, Mandatory: true, Status: Planned,
+		To: ToEventField, Field: "customer_email", Mandatory: true, Status: Planned,
 		Why: "Remboursement effectué : montant, délai bancaire et avoir.",
 	},
 	{

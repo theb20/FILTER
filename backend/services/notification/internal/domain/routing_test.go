@@ -91,10 +91,17 @@ func TestStaffPermissionsExist(t *testing.T) {
 // Les règles actives correspondent EXACTEMENT aux événements publiés aujourd'hui par identity.
 // Si ce test casse, c'est qu'un service s'est mis à publier (passer la règle en Live) ou a cessé de le faire.
 func TestLiveEventsMatchWhatIdentityPublishes(t *testing.T) {
+	// Liste tenue À LA MAIN, miroir de ce que le service identity publie réellement. Elle vit dans un autre
+	// module Go : la dériver automatiquement imposerait une dépendance de notification vers identity, que
+	// l'architecture refuse. En contrepartie, TOUTE publication ajoutée à identity doit être reportée ici,
+	// sinon ce test échoue — c'est exactement son rôle.
 	published := map[string]bool{
 		EvEmailVerification: true, EvPasswordReset: true, EvRegistrationExists: true,
 		EvSuspiciousLogin: true, EvEmailChangeRequest: true, EvEmailChangeDone: true,
 		EvStaffInvitation: true, EvStaffTwoFactorReset: true,
+		// Sécurité du compte : alerte « nouvel appareil » (nov. 2026) puis lot 1 des alertes de sécurité.
+		EvNewDeviceLogin: true, EvPasswordChanged: true, EvTwoFactorChanged: true,
+		EvSessionsRevoked: true, EvLoginSucceeded: true,
 	}
 	live := LiveEvents()
 	if len(live) != len(published) {

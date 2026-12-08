@@ -68,8 +68,11 @@ type User struct {
 	Status            string
 	Company           *Company
 	CreatedAt         time.Time
-	AvatarUpdatedAt   *time.Time // photo de profil (nil = aucune) ; voir security.go
-	CoverUpdatedAt    *time.Time // image de couverture (nil = aucune)
+	// LoginEmailAlerts : e-mail à CHAQUE connexion. Désactivable par la personne. N'affecte ni l'alerte
+	// « nouvel appareil » ni les alertes de sécurité (mot de passe, 2FA, sessions), toujours envoyées.
+	LoginEmailAlerts bool
+	AvatarUpdatedAt  *time.Time // photo de profil (nil = aucune) ; voir security.go
+	CoverUpdatedAt   *time.Time // image de couverture (nil = aucune)
 }
 
 // ProActive : les conditions pro s'ouvrent seulement après validation de l'entreprise.

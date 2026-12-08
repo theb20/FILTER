@@ -70,3 +70,20 @@ func (h *handler) PutMyPreferences(ctx context.Context, req *api.Preferences) (a
 	out := toPreferences(res.GetPreferences())
 	return &out, nil
 }
+
+// PutMyLoginAlerts active ou désactive l'e-mail envoyé à chaque connexion. Le compte est celui du jeton.
+//
+// Ce réglage a sa propre route, à l'écart des préférences d'interface : celles-ci sont remplacées EN BLOC
+// (dernière écriture gagnante), ce qui réactiverait ou désactiverait un réglage de sécurité par effet de bord.
+// Les ALERTES de sécurité (mot de passe modifié, double authentification, sessions révoquées, nouvel appareil)
+// ne sont jamais désactivables et ne passent pas par ici.
+func (h *handler) PutMyLoginAlerts(ctx context.Context, req *api.LoginAlertsPreference) (api.PutMyLoginAlertsRes, error) {
+	sub := claimsFrom(ctx).Subject
+	ctx, cancel := h.rpc(ctx)
+	defer cancel()
+	res, err := h.id.SetLoginAlerts(ctx, &identityv1.SetLoginAlertsRequest{UserId: sub, Enabled: req.Enabled})
+	if err != nil {
+		return nil, err
+	}
+	return &api.LoginAlertsPreference{Enabled: res.GetEnabled()}, nil
+}

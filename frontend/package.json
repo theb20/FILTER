@@ -10,7 +10,8 @@
     "preview": "../scripts/infisical-run.sh dev -- npm run preview:local",
     "preview:local": "vite preview",
     "tailwind:init": "tailwindcss init -p",
-    "test": "vitest run",
+    "test": "vitest run && npm run check:mail-links",
+    "check:mail-links": "node scripts/check-mail-links.mjs",
     "build:seo": "vite build && node scripts/prerender.mjs"
   },
   "dependencies": {

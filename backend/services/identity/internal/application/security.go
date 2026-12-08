@@ -20,6 +20,27 @@ import (
 // EvNewDeviceLogin : connexion réussie depuis un appareil inconnu de ce compte.
 const EvNewDeviceLogin = "identity.new_device_login_alert_requested.v1"
 
+// Alertes de sécurité du compte (lot 1). Elles signalent une action sensible déjà effectuée : la personne doit
+// pouvoir réagir vite si ce n'était pas elle. Seul EvLoginSucceeded est désactivable (users.login_email_alerts).
+const (
+	EvPasswordChanged  = "identity.password_changed.v1"
+	EvTwoFactorChanged = "identity.two_factor_changed.v1"
+	EvSessionsRevoked  = "identity.sessions_revoked.v1"
+	EvLoginSucceeded   = "identity.login_succeeded.v1"
+)
+
+// Motifs de PasswordChanged.
+const (
+	PasswordReasonChanged = "changed" // modification depuis le compte
+	PasswordReasonReset   = "reset"   // réinitialisation via le lien reçu par e-mail
+)
+
+// Portées de SessionsRevoked.
+const (
+	SessionScopeOthers = "others"
+	SessionScopeAll    = "all"
+)
+
 // SecurityRepo persiste l'historique des connexions, les appareils connus et les images du compte, et lit les
 // sessions actives (familles de jetons).
 type SecurityRepo interface {
@@ -86,6 +107,20 @@ func (s *Service) recordLogin(ctx context.Context, u *domain.User, ip, ua, metho
 	if err := s.Security.InsertLoginEvent(ctx, ev, cutoff); err != nil {
 		return apperr.Internal(err)
 	}
+	// E-mail à CHAQUE connexion : seulement si la personne ne l'a pas désactivé. Un échec de publication ne doit
+	// PAS faire échouer la connexion elle-même : la notification est accessoire, l'accès ne l'est pas.
+	if u.LoginEmailAlerts {
+		msg := &eventsv1.LoginSucceeded{
+			UserId: u.ID, Email: u.Email, Locale: u.Locale, At: timestamppb.New(now),
+			Ip: ip, Browser: dev.Browser, Os: dev.OS, Method: method,
+		}
+		if ev.Location != nil {
+			msg.City, msg.Country = ev.Location.City, ev.Location.Country
+		}
+		// L'erreur est volontairement ignorée : refuser la connexion parce qu'une notification n'est pas partie
+		// serait disproportionné. L'alerte « nouvel appareil » ci-dessous, elle, reste bloquante.
+		_ = s.publish(ctx, EvLoginSucceeded, u.ID, msg, u.Locale)
+	}
 	if !ev.NewDevice {
 		return nil
 	}
@@ -101,6 +136,24 @@ func (s *Service) recordLogin(ctx context.Context, u *domain.User, ip, ua, metho
 		msg.City, msg.Country = ev.Location.City, ev.Location.Country
 	}
 	return s.wrap(s.publish(ctx, EvNewDeviceLogin, u.ID, msg, u.Locale))
+}
+
+// SetLoginEmailAlerts active ou désactive l'e-mail envoyé à CHAQUE connexion. Les alertes de sécurité
+// (mot de passe modifié, 2FA, sessions révoquées, nouvel appareil) ne sont PAS concernées : elles signalent une
+// prise de contrôle possible et doivent toujours parvenir à la personne.
+func (s *Service) SetLoginEmailAlerts(ctx context.Context, userID string, enabled bool) (bool, error) {
+	u, err := s.GetUser(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	if u.LoginEmailAlerts == enabled {
+		return enabled, nil // rien à écrire
+	}
+	u.LoginEmailAlerts = enabled
+	if err := s.Users.Update(ctx, u); err != nil {
+		return false, apperr.Internal(err)
+	}
+	return enabled, nil
 }
 
 // ListMySessions : appareils connectés du compte ; `currentSID` (claim `sid` du jeton) marque l'appareil courant.
@@ -133,11 +186,38 @@ func (s *Service) RevokeMyOtherSessions(ctx context.Context, userID, currentSID 
 	if currentSID == "" {
 		return 0, apperr.New(codes.InvalidArgument, apperr.CodeValidation, "session courante inconnue")
 	}
-	n, err := s.Security.RevokeUserSessionsExcept(ctx, userID, currentSID, s.Now())
-	if err != nil {
-		return 0, apperr.Internal(err)
+	now := s.Now()
+	var n int
+	// Révocation et notification dans la MÊME transaction : l'outbox n'accepte rien en dehors.
+	if err := s.tx(ctx, func(ctx context.Context) error {
+		var err error
+		if n, err = s.Security.RevokeUserSessionsExcept(ctx, userID, currentSID, now); err != nil {
+			return apperr.Internal(err)
+		}
+		if n == 0 {
+			return nil
+		}
+		return s.notifySessionsRevoked(ctx, userID, SessionScopeOthers, n, now)
+	}); err != nil {
+		return 0, err
 	}
 	return n, nil
+}
+
+// notifySessionsRevoked informe la personne qu'on a déconnecté des appareils de son compte : une révocation
+// qu'elle n'a pas demandée est le signe d'un accès par quelqu'un d'autre. L'erreur de publication est ignorée :
+// la révocation, elle, a bien eu lieu, et c'est ce qui compte pour la sécurité.
+// À APPELER DANS la transaction qui révoque les sessions : l'outbox n'accepte rien en dehors. Un compte
+// introuvable ou sans adresse ne produit pas d'erreur : la révocation reste l'opération qui compte.
+func (s *Service) notifySessionsRevoked(ctx context.Context, userID, scope string, count int, now time.Time) error {
+	u, err := s.Users.ByID(ctx, userID)
+	if err != nil || u.Email == "" {
+		return nil
+	}
+	return s.wrap(s.publish(ctx, EvSessionsRevoked, userID, &eventsv1.SessionsRevoked{
+		UserId: userID, Email: u.Email, Locale: u.Locale, At: timestamppb.New(now),
+		Count: int32(count), Scope: scope,
+	}, u.Locale))
 }
 
 // ListMyLoginEvents : historique des connexions (fenêtre de conservation seulement).

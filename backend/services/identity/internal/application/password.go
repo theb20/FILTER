@@ -149,6 +149,11 @@ func (s *Service) ResetPassword(ctx context.Context, token, newPassword string) 
 		if err := s.Users.Update(ctx, u); err != nil {
 			return apperr.Internal(err)
 		}
-		return s.wrap(s.Sessions.RevokeAllExcept(ctx, u.ID, "", now))
+		if err := s.wrap(s.Sessions.RevokeAllExcept(ctx, u.ID, "", now)); err != nil {
+			return err
+		}
+		// Publié DANS la transaction : la personne ne reçoit d'alerte que si le changement est bien enregistré,
+		// et l'outbox refuse toute publication hors transaction.
+		return s.notifyPasswordChanged(ctx, u, PasswordReasonReset, "", now)
 	})
 }

@@ -23,6 +23,7 @@ import (
 	contentadminv1 "github.com/theb20/FILTER/backend/pkg/gen/contentadmin/v1"
 	financeadminv1 "github.com/theb20/FILTER/backend/pkg/gen/financeadmin/v1"
 	identityv1 "github.com/theb20/FILTER/backend/pkg/gen/identity/v1"
+	notificationv1 "github.com/theb20/FILTER/backend/pkg/gen/notification/v1"
 	sourcingv1 "github.com/theb20/FILTER/backend/pkg/gen/sourcing/v1"
 	"github.com/theb20/FILTER/backend/pkg/logx"
 	"github.com/theb20/FILTER/backend/services/gateway/internal/server"
@@ -122,6 +123,28 @@ func run(log *slog.Logger) error {
 		}})
 	}
 
+	// Service notification : facultatif. Sans NOTIFICATION_ADDR, ses routes d'administration répondent 501.
+	// Le gateway n'y accède QUE pour lire et écrire le contenu des e-mails et la liste de blocage ; aucun envoi
+	// ne peut être déclenché depuis l'extérieur.
+	var notif notificationv1.NotificationServiceClient
+	if addr := os.Getenv("NOTIFICATION_ADDR"); addr != "" {
+		nconn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()),
+			grpc.WithConnectParams(grpc.ConnectParams{Backoff: backoff.Config{BaseDelay: 200 * time.Millisecond, Multiplier: 1.6, Jitter: 0.2, MaxDelay: 3 * time.Second}, MinConnectTimeout: 3 * time.Second}))
+		if err != nil {
+			return err
+		}
+		defer nconn.Close()
+		notif = notificationv1.NewNotificationServiceClient(nconn)
+		nh := healthpb.NewHealthClient(nconn)
+		probes = append(probes, server.HealthProbe{Name: "notification", Kind: "service", Check: func(ctx context.Context) error {
+			r, err := nh.Check(ctx, &healthpb.HealthCheckRequest{})
+			if err == nil && r.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+				err = errors.New("ne sert pas")
+			}
+			return err
+		}})
+	}
+
 	// Service finance (comptabilité) : facultatif. Sans FINANCE_ADDR, ses routes répondent 501.
 	var financeCli financeadminv1.FinanceAdminServiceClient
 	if addr := os.Getenv("FINANCE_ADDR"); addr != "" {
@@ -153,7 +176,7 @@ func run(log *slog.Logger) error {
 
 	keys := server.NewKeyCache(jwksFromIdentity{id}, cfg.ClockLeeway, cfg.JWKSMinRefresh, nil)
 	h, err := server.New(server.Deps{
-		Config: cfg, Log: log, Identity: id, Sourcing: sourcing, Catalog: catalog, Finance: financeCli, Content: content, Probes: probes, Keys: keys, Limiter: limiter, Idempotency: idem,
+		Config: cfg, Log: log, Identity: id, Sourcing: sourcing, Catalog: catalog, Finance: financeCli, Content: content, Notification: notif, Probes: probes, Keys: keys, Limiter: limiter, Idempotency: idem,
 		Ready: func(ctx context.Context) error {
 			r, err := health.Check(ctx, &healthpb.HealthCheckRequest{})
 			if err != nil {

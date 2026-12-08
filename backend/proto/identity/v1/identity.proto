@@ -81,6 +81,9 @@ message User {
   // Photo de profil et image de couverture : date de dernière modification (absente = aucune image).
   optional google.protobuf.Timestamp avatar_updated_at = 14;
   optional google.protobuf.Timestamp cover_updated_at = 15;
+  // E-mail à chaque connexion. Les ALERTES de sécurité (mot de passe, 2FA, sessions, nouvel appareil) ne sont
+  // jamais désactivables et ne dépendent pas de ce réglage.
+  bool login_email_alerts = 16;
 }
 
 message TokenPair {
@@ -312,6 +315,17 @@ message PutPreferencesRequest {
 
 message PutPreferencesResponse {
   Preferences preferences = 1;
+}
+
+// Réglage des e-mails de connexion. Volontairement SÉPARÉ des préférences d'interface : celles-ci sont
+// remplacées en bloc (dernière écriture gagnante), ce qui réactiverait ou désactiverait ce réglage par accident.
+message SetLoginAlertsRequest {
+  string user_id = 1;
+  bool enabled = 2;
+}
+
+message SetLoginAlertsResponse {
+  bool enabled = 1;
 }
 
 message ConsentPurposes {
@@ -864,6 +878,8 @@ service IdentityService {
   rpc GetMyImage(GetMyImageRequest) returns (GetMyImageResponse);
   rpc DeleteMyImage(DeleteMyImageRequest) returns (DeleteMyImageResponse);
   rpc PutPreferences(PutPreferencesRequest) returns (PutPreferencesResponse);
+  // Active ou désactive l'e-mail envoyé à chaque connexion (les alertes de sécurité ne sont pas concernées).
+  rpc SetLoginAlerts(SetLoginAlertsRequest) returns (SetLoginAlertsResponse);
   rpc GetJwks(GetJwksRequest) returns (GetJwksResponse);
   // status : authenticated | two_factor_required | two_factor_enrollment_required.
   rpc StaffLogin(StaffLoginRequest) returns (StaffLoginResponse);

@@ -105,6 +105,9 @@ routes:
 - method: PUT
   path: /me/preferences
   rpc: identity.PutPreferences
+- method: PUT
+  path: /me/login-alerts
+  rpc: identity.SetLoginAlerts
 - method: POST
   path: /me/data-export
   rpc: identity.RequestDataExport
@@ -1005,3 +1008,18 @@ routes:
 - method: GET
   path: /me/quote-requests
   rpc: contentadmin.ListDocuments
+- method: GET
+  path: /admin/notification-templates
+  rpc: notification.ListTemplates
+- method: PUT
+  path: /admin/notification-templates
+  rpc: notification.PutTemplate
+- method: POST
+  path: /admin/notification-templates/preview
+  rpc: notification.PreviewTemplate
+- method: GET
+  path: /admin/suppressions
+  rpc: notification.ListSuppressions
+- method: DELETE
+  path: /admin/suppressions/{email}
+  rpc: notification.Unblock

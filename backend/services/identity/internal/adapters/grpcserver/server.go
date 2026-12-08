@@ -113,6 +113,7 @@ func userToProto(u *domain.User) *identityv1.User {
 	out := &identityv1.User{
 		Id: u.ID, Email: u.Email, EmailVerified: u.EmailVerified, Kind: kindToProto(u.Kind), Locale: u.Locale, PreferredCurrency: u.PreferredCurrency,
 		ProConditionsActive: u.ProActive(), Status: u.Status, CreatedAt: timestamppb.New(u.CreatedAt),
+		LoginEmailAlerts: u.LoginEmailAlerts,
 	}
 	if u.AvatarUpdatedAt != nil {
 		out.AvatarUpdatedAt = timestamppb.New(*u.AvatarUpdatedAt)

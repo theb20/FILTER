@@ -14,6 +14,7 @@ import (
 	"github.com/theb20/FILTER/backend/services/identity/internal/domain"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // Sujets d'événements publiés par ce lot.
@@ -353,7 +354,15 @@ func (s *Service) Logout(ctx context.Context, plain string) error {
 
 // LogoutAll révoque toutes les sessions du compte.
 func (s *Service) LogoutAll(ctx context.Context, userID string) error {
-	return s.wrap(s.Sessions.RevokeAllExcept(ctx, userID, "", s.Now()))
+	now := s.Now()
+	// L'événement est écrit dans l'outbox DE LA MÊME transaction que la révocation : soit les deux sont
+	// enregistrés, soit aucun. Hors transaction, l'outbox refuse la publication (ErrNoTransaction).
+	return s.tx(ctx, func(ctx context.Context) error {
+		if err := s.wrap(s.Sessions.RevokeAllExcept(ctx, userID, "", now)); err != nil {
+			return err
+		}
+		return s.notifySessionsRevoked(ctx, userID, SessionScopeAll, 0, now)
+	})
 }
 
 // GetUser lit un compte.
@@ -415,8 +424,23 @@ func (s *Service) ChangePassword(ctx context.Context, userID, current, next, cur
 		if err := s.Users.Update(ctx, u); err != nil {
 			return apperr.Internal(err)
 		}
-		return s.wrap(s.Sessions.RevokeAllExcept(ctx, userID, currentSessionID, now))
+		if err := s.wrap(s.Sessions.RevokeAllExcept(ctx, userID, currentSessionID, now)); err != nil {
+			return err
+		}
+		return s.notifyPasswordChanged(ctx, u, PasswordReasonChanged, "", now)
 	})
+}
+
+// notifyPasswordChanged alerte la personne APRÈS un changement réussi : sans cet e-mail, un compte dont l'accès a
+// été volé peut voir son mot de passe remplacé en silence. L'échec de publication n'annule pas le changement.
+// À APPELER DANS la transaction qui enregistre le changement : l'outbox n'accepte rien en dehors.
+func (s *Service) notifyPasswordChanged(ctx context.Context, u *domain.User, reason, ip string, now time.Time) error {
+	if u == nil || u.Email == "" {
+		return nil
+	}
+	return s.wrap(s.publish(ctx, EvPasswordChanged, u.ID, &eventsv1.PasswordChanged{
+		UserId: u.ID, Email: u.Email, Locale: u.Locale, At: timestamppb.New(now), Ip: ip, Reason: reason,
+	}, u.Locale))
 }
 
 // JWKS publie les clés publiques de l'audience demandée.

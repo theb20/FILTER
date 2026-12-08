@@ -14,6 +14,7 @@ services:
       ENV: dev
       GATEWAY_ADDR: ":8080"
       IDENTITY_ADDR: identity:9001
+      NOTIFICATION_ADDR: notification:9007
       REDIS_URL: redis://redis:6379/0 # limitation de débit partagée (obligatoire hors développement)
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
       SEARCH_NETWORK_PEPPER: ${SEARCH_NETWORK_PEPPER:-}
@@ -21,6 +22,7 @@ services:
     ports: ["127.0.0.1:8080:8080"]
     depends_on:
       identity: { condition: service_started }
+      notification: { condition: service_started }
       redis: { condition: service_healthy }
     networks: [internal]
 
@@ -50,6 +52,39 @@ services:
       nats: { condition: service_healthy }
     networks: [internal]
 
+  # SEUL émetteur d'e-mails de toute l'installation. Il n'ouvre aucun port : il lit NATS et appelle Resend.
+  # Les gabarits vivent dans SA base : corriger un texte ne demande aucun déploiement.
+  notification:
+    build: { context: .., dockerfile: deploy/Dockerfile, args: { SERVICE: notification } }
+    environment:
+      ENV: dev
+      DATABASE_URL: postgres://filterfinder:${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans Infisical}@postgres:5432/notification?sslmode=disable
+      NATS_URL: nats://nats:4222
+      RESEND_API_KEY: ${RESEND_API_KEY:?définir RESEND_API_KEY dans Infisical (sans elle, aucun e-mail ne part)}
+      MAIL_FROM: ${MAIL_FROM:-FilterFinder <onboarding@resend.dev>}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
+      BRAND_NAME: ${BRAND_NAME:-FilterFinder}
+      SITE_URL: ${SITE_URL:-http://localhost:5173}
+      BACKOFFICE_URL: ${BACKOFFICE_URL:-http://localhost:3100}
+      NOTIFICATION_HTTP_ADDR: ":9006"
+      NOTIFICATION_GRPC_ADDR: ":9007" # administration du contenu des e-mails, pour le backoffice via le gateway
+      # Secret de signature des notifications du fournisseur (rebonds, plaintes), tableau de bord Resend.
+      # SANS lui, l'endpoint n'est pas publié : un endpoint ouvert laisserait n'importe qui faire bloquer
+      # l'adresse de n'importe qui, et la couper de la récupération de son compte.
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
+    # Le port n'est PAS publié sur l'hôte : en ligne, c'est le reverse proxy qui expose /webhooks/resend,
+    # en HTTPS, et lui seul.
+    expose: ["9006", "9007"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:9006/readyz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+    networks: [internal]
+
   postgres:
     image: postgres:17-alpine
     environment:
@@ -57,7 +92,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans Infisical}
       POSTGRES_DB: identity # une base par service ; les autres sont créées par postgres-init
     ports: ["127.0.0.1:5432:5432"]
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U filterfinder -d identity"]
       interval: 5s

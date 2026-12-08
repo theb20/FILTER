@@ -149,3 +149,31 @@ export type SourceHealth = {
 export type SourceTestResult = { ok: boolean; durationMs: number; resultCount: number; costMicros: number; currency: string; errorKind: string | null; sample: string[] };
 export type SourceCostLine = { sourceId: string; sourceName: string; currency: string; calls: number; cachedCalls: number; failedCalls: number; costMicros: number; costPerSearchMicros: number };
 export type SourceCostReport = { from: string; to: string; lines: SourceCostLine[]; note: string };
+
+// ── E-mails : contenu des messages et adresses bloquées ──────────────────────
+// Le contenu vit dans la base du service notification : corriger une tournure ou traduire un message ne
+// demande aucun déploiement. Les CLÉS, en revanche, sont imposées par la table des règles du service : on ne
+// les crée pas et on ne les supprime pas depuis ici.
+export type NotificationTemplate = {
+  key: string;
+  locale: "fr" | "en" | "es";
+  subject: string;
+  preheader: string;
+  title: string;
+  paragraphs: string[];
+  ctaLabel: string;
+  /** Chemin ajouté à l'URL de base ; doit commencer par « / ». L'URL complète vient de la configuration. */
+  ctaPath: string;
+  ctaBase: "site" | "backoffice";
+  note: string;
+  /** Lignes du tableau de détails, sous la forme « champ:Libellé ». */
+  rowFields: string[];
+  updatedAt: string | null;
+};
+/** `knownFields` : marqueurs que l'événement peut fournir ; `unknownFields` : ceux que le gabarit cite en vain. */
+export type NotificationTemplatePreview = { subject: string; html: string; text: string; unknownFields: string[]; knownFields: string[] };
+export type Suppression = { email: string; reason: "bounce" | "complaint" | "manual"; detail: string; createdAt: string };
+
+export const SUPPRESSION_LABEL = { bounce: "Rebond permanent", complaint: "Plainte pour pourriel", manual: "Décision manuelle" } as const;
+export const SUPPRESSION_TONE = { bounce: "warn", complaint: "danger", manual: "off" } as const;
+export const LOCALE_LABEL = { fr: "Français", en: "English", es: "Español" } as const;

@@ -107,6 +107,8 @@ tags:
   x-status: draft
 - name: Admin · Contenu
   x-status: draft
+- name: Admin · Notifications
+  x-status: validated
 - name: Admin · Administration
   description: 'Utilisateurs internes, rôles, permissions, journal d''audit, réglages du service identity. Service : identity.'
   x-status: validated
@@ -1626,6 +1628,36 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /me/login-alerts:
+    put:
+      operationId: putMyLoginAlerts
+      tags:
+      - Compte
+      summary: Activer ou désactiver les e-mails de connexion
+      description: N'affecte QUE l'e-mail envoyé à chaque connexion. Les alertes de sécurité (mot de passe
+        modifié, double authentification, sessions révoquées, connexion depuis un nouvel appareil) restent
+        envoyées dans tous les cas.
+      security:
+      - customerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginAlertsPreference'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginAlertsPreference'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /me/data-export:
     post:
       operationId: requestDataExport
@@ -7954,6 +7986,109 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
       x-required-permission: notifications:write
+  /admin/notification-templates:
+    get:
+      operationId: adminNotificationTemplatesList
+      tags:
+      - Admin · Notifications
+      summary: Contenu des e-mails
+      description: >-
+        Textes des e-mails, par clé et par langue. Les clés sont imposées par la table des règles du service
+        notification : elles ne se créent ni ne se suppriment depuis le backoffice, seul leur CONTENU se
+        modifie. Une vingtaine de clés en trois langues : la liste tient en une réponse.
+      security:
+      - staffAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Locale'
+      - name: keyPrefix
+        in: query
+        required: false
+        description: Début de clé, par exemple « account. ».
+        schema:
+          type: string
+          maxLength: 80
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NotificationTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: notifications:read
+    put:
+      operationId: adminNotificationTemplatesPut
+      tags:
+      - Admin · Notifications
+      summary: Enregistrer le contenu d'un e-mail
+      description: >-
+        Crée ou remplace le texte d'un couple (clé, langue). La clé et la langue sont dans le CORPS et non dans
+        le chemin : une clé contient des points, et parfois un « # » pour les variantes, qui ne traversent pas
+        proprement un segment d'URL. Le chemin du bouton doit commencer par « / » et sa base rester « site » ou
+        « backoffice » : l'URL complète vient de la configuration du service, jamais du contenu.
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationTemplateInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: notifications:write
+  /admin/notification-templates/preview:
+    post:
+      operationId: adminNotificationTemplatesPreview
+      tags:
+      - Admin · Notifications
+      summary: Relire un e-mail avant de l'enregistrer
+      description: >-
+        Rend le BROUILLON tel qu'une personne le recevrait, avec des valeurs d'exemple. N'enregistre rien et
+        n'envoie aucun e-mail. `unknownFields` liste les marqueurs que l'événement ne fournit pas : ils seront
+        effacés silencieusement au rendu, et c'est presque toujours une faute de frappe.
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationTemplateInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTemplatePreview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: notifications:read
   /admin/order-settings:
     get:
       operationId: adminOrderSettingsGet
@@ -10949,6 +11084,67 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
       x-required-permission: shipping:write
+  /admin/suppressions:
+    get:
+      operationId: adminSuppressionsList
+      tags:
+      - Admin · Notifications
+      summary: Adresses définitivement bloquées
+      description: >-
+        Adresses auxquelles plus aucun e-mail ne part, pas même une alerte de sécurité : rebond permanent,
+        plainte pour pourriel, ou décision humaine. Elles y entrent par les notifications signées du
+        fournisseur d'envoi.
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Suppression'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: notifications:read
+  /admin/suppressions/{email}:
+    delete:
+      operationId: adminSuppressionsUnblock
+      tags:
+      - Admin · Notifications
+      summary: Rendre une adresse joignable
+      description: >-
+        Seul recours quand un blocage est survenu à tort : les messages obligatoires ne passent pas outre un
+        blocage, donc la personne est coupée de la récupération de son compte tant qu'elle y figure. À
+        n'utiliser que si l'adresse est réellement valide : la débloquer pour continuer d'écrire à une boîte
+        morte abîme la réputation du domaine d'envoi, donc les e-mails de tout le monde.
+      security:
+      - staffAuth: []
+      parameters:
+      - name: email
+        in: path
+        required: true
+        schema:
+          type: string
+          format: email
+          maxLength: 320
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuppressionUnblocked'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: notifications:write
   /admin/staff-users:
     get:
       operationId: adminStaffUsersList
@@ -21343,6 +21539,11 @@ components:
           - 'null'
           format: date-time
           description: Date de l'image de couverture (null = aucune).
+        loginEmailAlerts:
+          type: boolean
+          description: E-mail envoyé à chaque connexion. Les ALERTES de sécurité (mot de passe modifié, double
+            authentification, sessions révoquées, nouvel appareil) ne sont jamais désactivables et ne dépendent
+            pas de ce réglage.
       required:
       - id
       - email
@@ -21356,8 +21557,20 @@ components:
       - company
       - proConditionsActive
       - createdAt
+      - loginEmailAlerts
       additionalProperties: false
       x-status: validated
+    LoginAlertsPreference:
+      type: object
+      description: >-
+        Réglage des e-mails de connexion. SÉPARÉ des préférences d'interface, qui sont remplacées en bloc,
+        car un réglage de sécurité ne doit pas changer par effet de bord.
+      additionalProperties: false
+      required:
+      - enabled
+      properties:
+        enabled:
+          type: boolean
     GeoLocation:
       type: object
       description: "Position APPROXIMATIVE déduite de l'adresse IP (souvent la ville de l'opérateur). Source : DB-IP (CC BY 4.0)."
@@ -22198,6 +22411,195 @@ components:
       - roles
       - permissions
       - twoFactorEnabled
+      additionalProperties: false
+      x-status: validated
+    NotificationTemplate:
+      type: object
+      description: Texte d'un e-mail pour UNE clé et UNE langue. L'identité est le couple (key, locale).
+      properties:
+        key:
+          type: string
+          description: '« domaine.message », suivi de « #variante » quand un même événement mérite deux messages.'
+          maxLength: 120
+        locale:
+          $ref: '#/components/schemas/Locale'
+        subject:
+          type: string
+          maxLength: 200
+        preheader:
+          type: string
+          description: Ligne d'aperçu affichée à côté de l'objet par les clients de messagerie.
+          maxLength: 200
+        title:
+          type: string
+          maxLength: 200
+        paragraphs:
+          type: array
+          items:
+            type: string
+            maxLength: 2000
+          maxItems: 10
+        ctaLabel:
+          type: string
+          description: Libellé du bouton. Vide = aucun bouton.
+          maxLength: 80
+        ctaPath:
+          type: string
+          description: >-
+            Chemin ajouté à l'URL de base, marqueurs compris (« /verify-email?token={token} »). Doit commencer
+            par « / » : la base vient de la configuration, jamais du contenu.
+          maxLength: 300
+        ctaBase:
+          type: string
+          description: Base du lien. Un lien destiné au personnel ne doit pas pointer vers le site public.
+          enum:
+          - site
+          - backoffice
+        note:
+          type: string
+          maxLength: 1000
+        rowFields:
+          type: array
+          description: 'Lignes du tableau de détails, sous la forme « champ:Libellé ».'
+          items:
+            type: string
+            maxLength: 120
+          maxItems: 10
+        updatedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - key
+      - locale
+      - subject
+      - preheader
+      - title
+      - paragraphs
+      - ctaLabel
+      - ctaPath
+      - ctaBase
+      - note
+      - rowFields
+      additionalProperties: false
+      x-status: validated
+    NotificationTemplateInput:
+      type: object
+      description: >-
+        Contenu soumis par le backoffice. `updatedAt` n'est pas accepté : la base horodate elle-même.
+      properties:
+        key:
+          type: string
+          maxLength: 120
+        locale:
+          $ref: '#/components/schemas/Locale'
+        subject:
+          type: string
+          maxLength: 200
+        preheader:
+          type: string
+          maxLength: 200
+        title:
+          type: string
+          maxLength: 200
+        paragraphs:
+          type: array
+          items:
+            type: string
+            maxLength: 2000
+          maxItems: 10
+        ctaLabel:
+          type: string
+          maxLength: 80
+        ctaPath:
+          type: string
+          maxLength: 300
+        ctaBase:
+          type: string
+          enum:
+          - site
+          - backoffice
+        note:
+          type: string
+          maxLength: 1000
+        rowFields:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+          maxItems: 10
+      required:
+      - key
+      - locale
+      - subject
+      additionalProperties: false
+      x-status: validated
+    NotificationTemplatePreview:
+      type: object
+      description: Rendu d'un brouillon, avec des valeurs d'exemple. Rien n'est enregistré, rien n'est envoyé.
+      properties:
+        subject:
+          type: string
+        html:
+          type: string
+        text:
+          type: string
+          description: Version texte, exigée par les filtres anti-pourriel et les lecteurs en mode texte.
+        unknownFields:
+          type: array
+          description: Marqueurs cités par le gabarit que l'événement ne fournit pas ; ils seront effacés au rendu.
+          items:
+            type: string
+        knownFields:
+          type: array
+          description: >-
+            Marqueurs que l'événement de cette clé peut fournir. Sans cette liste, la personne qui rédige
+            devrait deviner les noms de champs du contrat.
+          items:
+            type: string
+      required:
+      - subject
+      - html
+      - text
+      - unknownFields
+      - knownFields
+      additionalProperties: false
+      x-status: validated
+    Suppression:
+      type: object
+      description: Adresse à laquelle plus aucun e-mail ne part, pas même une alerte de sécurité.
+      properties:
+        email:
+          type: string
+          format: email
+        reason:
+          type: string
+          enum:
+          - bounce
+          - complaint
+          - manual
+        detail:
+          type: string
+          description: Diagnostic du fournisseur d'envoi. Décrit le refus, jamais le contenu du message.
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - email
+      - reason
+      - detail
+      - createdAt
+      additionalProperties: false
+      x-status: validated
+    SuppressionUnblocked:
+      type: object
+      properties:
+        removed:
+          type: boolean
+          description: false = l'adresse n'était pas bloquée ; la demande reste un succès.
+      required:
+      - removed
       additionalProperties: false
       x-status: validated
     Role:

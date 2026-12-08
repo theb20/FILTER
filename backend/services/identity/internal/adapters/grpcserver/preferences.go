@@ -50,3 +50,13 @@ func (s *Server) PutPreferences(ctx context.Context, r *identityv1.PutPreference
 	}
 	return &identityv1.PutPreferencesResponse{Preferences: prefsToProto(p)}, nil
 }
+
+// SetLoginAlerts active ou désactive l'e-mail de connexion. Séparé de PutPreferences : les préférences d'interface
+// sont remplacées en bloc, ce qui changerait ce réglage de sécurité par effet de bord.
+func (s *Server) SetLoginAlerts(ctx context.Context, r *identityv1.SetLoginAlertsRequest) (*identityv1.SetLoginAlertsResponse, error) {
+	enabled, err := s.Svc.SetLoginEmailAlerts(ctx, r.GetUserId(), r.GetEnabled())
+	if err != nil {
+		return nil, apperr.ToGRPC(err)
+	}
+	return &identityv1.SetLoginAlertsResponse{Enabled: enabled}, nil
+}

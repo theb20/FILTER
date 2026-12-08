@@ -37,7 +37,6 @@ import (
 	"github.com/theb20/FILTER/backend/services/identity/internal/adapters/grpcserver"
 	"github.com/theb20/FILTER/backend/services/identity/internal/adapters/memory"
 	"github.com/theb20/FILTER/backend/services/identity/internal/adapters/postgres"
-	"github.com/theb20/FILTER/backend/services/identity/internal/adapters/resendmail"
 	"github.com/theb20/FILTER/backend/services/identity/internal/application"
 	"github.com/theb20/FILTER/backend/services/identity/internal/domain"
 	"golang.org/x/term"
@@ -159,28 +158,9 @@ func build(ctx context.Context, log *slog.Logger, serve bool) (*application.Serv
 				cleanup = func() { stopMail(); prev() }
 				log.Warn("boîte d'envoi de développement active", "file", path)
 			}
-			// Envoi RÉEL des e-mails transactionnels (Resend). La clé est lue dans l'ENVIRONNEMENT : elle n'est écrite
-			// dans aucun fichier, aucun journal, aucun argument. Sans RESEND_API_KEY, aucun e-mail ne part.
-			if key := os.Getenv("RESEND_API_KEY"); key != "" {
-				sink := resendmail.New(resendmail.Sink{
-					APIKey:        key,
-					From:          getenv("MAIL_FROM", "FilterFinder <onboarding@resend.dev>"),
-					ReplyTo:       os.Getenv("MAIL_REPLY_TO"),
-					BrandName:     getenv("BRAND_NAME", "FilterFinder"),
-					SiteURL:       getenv("SITE_URL", "http://localhost:5173"),
-					BackofficeURL: getenv("BACKOFFICE_URL", "http://localhost:3100"),
-				})
-				stopResend, err := sink.Run(ctx, bus, log)
-				if err != nil {
-					cleanup()
-					return nil, nil, fmt.Errorf("resendmail : %w", err)
-				}
-				prev := cleanup
-				cleanup = func() { stopResend(); prev() }
-				log.Info("envoi des e-mails par Resend actif")
-			} else if env == "prod" {
-				log.Warn("RESEND_API_KEY absente : AUCUN e-mail transactionnel ne sera envoyé (vérification d'adresse, réinitialisation, invitations)")
-			}
+			// L'ENVOI DES E-MAILS N'EST PLUS ICI. Il appartient au service notification, qui lit les mêmes
+			// événements depuis NATS et décide d'après sa table des règles. Identity PUBLIE, il n'envoie pas :
+			// deux services abonnés à « identity.> » enverraient deux fois le même message.
 			log.Info("PostgreSQL et NATS prêts (outbox active)")
 		}
 	default:

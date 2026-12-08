@@ -11,6 +11,7 @@ import (
 	contentadminv1 "github.com/theb20/FILTER/backend/pkg/gen/contentadmin/v1"
 	financeadminv1 "github.com/theb20/FILTER/backend/pkg/gen/financeadmin/v1"
 	identityv1 "github.com/theb20/FILTER/backend/pkg/gen/identity/v1"
+	notificationv1 "github.com/theb20/FILTER/backend/pkg/gen/notification/v1"
 	sourcingv1 "github.com/theb20/FILTER/backend/pkg/gen/sourcing/v1"
 	"github.com/theb20/FILTER/backend/services/gateway/internal/api"
 )
@@ -29,19 +30,20 @@ type Server struct {
 
 // Deps regroupe les dépendances (ports) du gateway.
 type Deps struct {
-	Config      Config
-	Log         *slog.Logger
-	Identity    identityv1.IdentityServiceClient
-	Sourcing    sourcingv1.SourcingServiceClient         // facultatif
-	Catalog     catalogadminv1.CatalogAdminServiceClient // facultatif
-	Finance     financeadminv1.FinanceAdminServiceClient // facultatif
-	Content     contentadminv1.ContentAdminServiceClient // facultatif
-	Probes      []HealthProbe                            // sondes de « Santé des services »
-	Keys        *KeyCache
-	Limiter     Limiter
-	Idempotency IdempotencyStore // nil : mémoire (développement)
-	Ready       func(context.Context) error
-	Now         func() time.Time
+	Config       Config
+	Log          *slog.Logger
+	Identity     identityv1.IdentityServiceClient
+	Sourcing     sourcingv1.SourcingServiceClient         // facultatif
+	Catalog      catalogadminv1.CatalogAdminServiceClient // facultatif
+	Finance      financeadminv1.FinanceAdminServiceClient // facultatif
+	Content      contentadminv1.ContentAdminServiceClient // facultatif
+	Notification notificationv1.NotificationServiceClient // facultatif
+	Probes       []HealthProbe                            // sondes de « Santé des services »
+	Keys         *KeyCache
+	Limiter      Limiter
+	Idempotency  IdempotencyStore // nil : mémoire (développement)
+	Ready        func(context.Context) error
+	Now          func() time.Time
 }
 
 // New assemble le gateway : serveur ogen GÉNÉRÉ + middlewares.
@@ -61,7 +63,7 @@ func New(d Deps) (http.Handler, error) {
 	if s.ready == nil {
 		s.ready = func(context.Context) error { return nil }
 	}
-	h := &handler{srv: s, id: d.Identity, src: d.Sourcing, cat: d.Catalog, fin: d.Finance, cms: d.Content}
+	h := &handler{srv: s, id: d.Identity, src: d.Sourcing, cat: d.Catalog, fin: d.Finance, cms: d.Content, notif: d.Notification}
 	gen, err := api.NewServer(h, &security{keys: d.Keys},
 		api.WithPathPrefix("/v1"),
 		api.WithErrorHandler(s.errorHandler),

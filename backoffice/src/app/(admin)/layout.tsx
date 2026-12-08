@@ -43,6 +43,13 @@ const GROUPS: { title: string; items: { href: string; label: string; icon: strin
     ],
   },
   {
+    title: "E-mails envoyés",
+    items: [
+      { href: "/emails/templates", label: "Contenu des e-mails", icon: "mail", perm: "notifications:read" },
+      { href: "/emails/suppressions", label: "Adresses bloquées", icon: "mail", perm: "notifications:read" },
+    ],
+  },
+  {
     title: "Messages reçus",
     items: [
       { href: "/content/contact-messages", label: "Messages de contact", icon: "mail", perm: "support:read" },
