@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Link } from "react-router-dom";
+import { productPath } from "../../lib/seo.js";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import LineArt from "../LineArt.jsx";
 import { useI18n } from "../../i18n/i18nContext.js";
@@ -22,7 +23,7 @@ export default function Latest() {
         <ul ref={rail} className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-1 pb-3 [scrollbar-width:none]" tabIndex={0} aria-label={t("latest.title")}>
           {list.map((p) => (
             <li key={p.id} className="w-[230px] shrink-0 snap-start sm:w-[260px]">
-              <Link to={`/card?id=${p.id}`} className="group flex h-full flex-col rounded-[6px] bg-gray-50 p-4 transition-shadow hover:shadow-lg">
+              <Link to={productPath(p)} className="group flex h-full flex-col rounded-[6px] bg-gray-50 p-4 transition-shadow hover:shadow-lg">
                 <span className="flex h-44 items-center justify-center rounded-[4px] bg-white">
                   {p.image ? <img src={p.image} alt="" loading="lazy" className="max-h-full max-w-full object-contain" /> : <LineArt stroke="#9ca3af" className="h-32" />}
                 </span>

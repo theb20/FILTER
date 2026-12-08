@@ -22,6 +22,7 @@ import { MAX_QTY } from "../lib/cartLines.js";
  *   removeItem: (id: string) => { entry: CartEntry, index: number } | null,
  *   restoreItem: (entry: CartEntry, index: number) => void,
  *   saveForLater: (id: string) => void,
+ *   toggleSavedProduct: (product: { id: string, price: number }) => void,
  *   moveToCart: (id: string) => void,
  *   removeSaved: (id: string) => void,
  * }} CartState
@@ -99,6 +100,13 @@ export const useCartStore = create(
         }),
 
       removeSaved: (id) => set((s) => ({ saved: s.saved.filter((i) => i.id !== id) })),
+
+      // Depuis la fiche produit : garde un article de côté sans passer par le panier (bouton ♡).
+      // Il rejoint la liste « gardés pour plus tard » déjà affichée dans le panier.
+      toggleSavedProduct: (product) =>
+        set((s) => (s.saved.some((i) => i.id === product.id)
+          ? { saved: s.saved.filter((i) => i.id !== product.id) }
+          : { saved: [...s.saved, makeEntry(product, 1)] })),
     }),
     {
       name: CART_STORAGE_KEY,

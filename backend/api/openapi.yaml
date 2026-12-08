@@ -19925,6 +19925,9 @@ components:
           format: uuid
         sku:
           type: string
+        slug:
+          type: string
+          description: Adresse lisible de la fiche (figée à la publication) ; le site l'utilise dans /produit/{slug}.
         name:
           type: string
         brand:

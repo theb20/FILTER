@@ -7,6 +7,7 @@ import { useI18n } from "../i18n/i18nContext.js";
 import { useSite } from "../store/siteStore.js";
 import Logo from "../components/Logo.jsx";
 import { startGoogle, useAuth } from "../store/authStore.js";
+import { usePrivatePage } from "../lib/seo.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -50,9 +51,7 @@ export default function Sign() {
   const emailRef = useRef(null);
   const passwordRef = useRef(null);
 
-  useEffect(() => {
-    document.title = t("meta.sign");
-  }, [t]);
+  usePrivatePage(t("meta.sign")); // page privée ou utilitaire : non indexée
 
   const toggle = () => {
     setIsLogin((v) => !v);

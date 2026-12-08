@@ -148,3 +148,6 @@ input::placeholder {
   .qd thead tr { border-top: 1px solid #000; }
   .qd .total-due { background: transparent !important; color: #1f3864 !important; border: 1.5px solid #1f3864; }
 }
+
+/* Fiche produit : quand la barre d'achat fixe est visible, le bouton d'aide flottant remonte au-dessus d'elle. */
+body.ff-buybar [data-help-bubble] { bottom: 5.5rem; }

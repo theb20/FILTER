@@ -11,6 +11,7 @@ import SecurityPanel from "../components/profile/SecurityPanel.jsx";
 import PrivacyPanel from "../components/profile/PrivacyPanel.jsx";
 import QuotesPanel, { useQuoteDraft, useQuoteRequests } from "../components/profile/QuotesPanel.jsx";
 import { btnGhost, card, cardTitle, fmtDate, fmtRelative } from "../components/profile/ui.js";
+import { usePrivatePage } from "../lib/seo.js";
 
 // Onglets, adressés par l'ancre de l'URL (#securite…) : un lien peut ouvrir directement le bon onglet.
 const TABS = [
@@ -32,9 +33,7 @@ export default function Profile() {
   const raw = hash.replace("#", "");
   const tab = TABS.some((x) => x.id === (ALIASES[raw] ?? raw)) ? (ALIASES[raw] ?? raw) : "apercu";
 
-  useEffect(() => {
-    document.title = t("meta.profile");
-  }, [t]);
+  usePrivatePage(t("meta.profile")); // page privée ou utilitaire : non indexée
 
   if (status === "unknown") return <div className="flex min-h-[50vh] items-center justify-center text-gray-500" role="status">{t("loading")}</div>;
   if (status === "anonymous") return <Navigate to="/sign" replace />;

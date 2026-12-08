@@ -8,6 +8,7 @@ import { request } from "../lib/api.js";
 import { sendForm } from "../lib/forms.js";
 import { useCartStore } from "../store/cartStore.js";
 import { useProductsById } from "../lib/catalog.js";
+import { useSeo } from "../lib/seo.js";
 
 const EMPTY = { company: "", address: "", attention: "", jobTitle: "", email: "", phone: "", subject: "", reference: "", deliveryPlace: "", deliveryDelay: "", paymentTerms: "", notes: "" };
 const NEW_ROW = () => ({ ref: "", qty: 1 });
@@ -57,9 +58,7 @@ export default function Quote() {
     setFilled(true);
   }, [refFromCard, qtyFromCard]);
 
-  useEffect(() => {
-    document.title = t("meta.quote");
-  }, [t]);
+  useSeo({ title: t("meta.quote"), description: t("meta.quoteDesc"), path: "/quote" });
 
   // Brouillon du compte : rechargé à l'arrivée du client connecté.
   useEffect(() => {

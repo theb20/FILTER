@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { useSite } from "../store/siteStore.js";
 import { useI18n } from "../i18n/i18nContext.js";
 import Todo from "../components/Todo.jsx";
 import { sendForm } from "../lib/forms.js";
+import { useSeo } from "../lib/seo.js";
 
 const EMPTY = { firstName: "", lastName: "", phone: "", email: "", company: "", message: "", consent: false };
 
@@ -29,9 +30,7 @@ export default function Contact() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    document.title = t("meta.contact");
-  }, [t]);
+  useSeo({ title: t("meta.contact"), description: t("meta.contactDesc"), path: "/contact" });
 
   const onChange = (e) => {
     const { name, value, type, checked } = e.target;

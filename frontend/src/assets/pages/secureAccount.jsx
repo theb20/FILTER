@@ -4,6 +4,7 @@ import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { request } from "../lib/api.js";
 import { useAuth } from "../store/authStore.js";
 import { useI18n } from "../i18n/i18nContext.js";
+import { usePrivatePage } from "../lib/seo.js";
 
 // Lien « ce n'était pas moi » de l'e-mail d'alerte de nouvelle connexion : tous les appareils sont déconnectés,
 // puis le titulaire choisit un nouveau mot de passe. Le jeton est à usage unique (valable 7 jours).
@@ -14,8 +15,8 @@ export default function SecureAccount() {
   const [state, setState] = useState(/** @type {"busy" | "done" | "invalid" | "error"} */ ("busy"));
   const sent = useRef(false);
 
+  usePrivatePage(t("meta.page", { title: t("secure.title") })); // page utilitaire : non indexée
   useEffect(() => {
-    document.title = t("meta.page", { title: t("secure.title") });
     if (sent.current) return; // une seule tentative (mode strict de React : double effet en développement)
     sent.current = true;
     if (!token) return setState("invalid");

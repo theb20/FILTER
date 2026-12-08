@@ -1,7 +1,7 @@
 // Moyens de paiement courants en Côte d'Ivoire (mobile money + cartes).
 // Pastilles SVG stylisées aux couleurs de chaque marque (pas les logos officiels) :
 // pour utiliser les vrais logos, déposer les fichiers dans public/img/payments/ et les référencer ici.
-const METHODS = [
+export const METHODS = [
 { name: "Orange Money", src: "/img/payments/orange.png" },
 { name: "MTN MoMo", src: "/img/payments/mtn.png" },
 { name: "Moov Money", src: "/img/payments/moov.png" },

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../store/authStore.js";
 import { useI18n } from "../i18n/i18nContext.js";
+import { usePrivatePage } from "../lib/seo.js";
 
 // Retour de Google : le serveur renvoie ici avec `?code=` (échange à usage unique) ou `?error=`.
 export default function OAuthCallback() {
@@ -12,8 +13,8 @@ export default function OAuthCallback() {
   const [error, setError] = useState(sp.get("error") ? "auth.err.oauth" : "");
   const done = useRef(false); // le code ne sert qu'une fois : jamais deux échanges (double rendu de développement)
 
+  usePrivatePage(t("meta.sign")); // page utilitaire : non indexée
   useEffect(() => {
-    document.title = t("meta.sign");
     const code = sp.get("code");
     if (done.current || sp.get("error")) return;
     done.current = true;

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { textExcerpt, useSeo } from "../lib/seo.js";
 import Todo from "../components/Todo.jsx";
 import CmsPage from "../components/CmsPage.jsx";
 import { fetchPage } from "../lib/content.js";
@@ -12,9 +12,8 @@ export default function InfoPage({ titleKey, slug }) {
   const title = t(titleKey);
   const page = useAsync(() => fetchPage(slug).catch(() => null), [slug, lang]);
 
-  useEffect(() => {
-    document.title = t("meta.page", { title: page.data?.title ?? title });
-  }, [t, title, page.data]);
+  // Page publiée : indexée sous /<slug>. Tant qu'elle n'est pas publiée (emplacement « à compléter ») : non indexée.
+  useSeo({ title: t("meta.page", { title: page.data?.title ?? title }), description: page.data ? textExcerpt(page.data.body) : "", path: `/${slug}`, noindex: !page.data, image: page.data?.imageUrl || null });
 
   if (page.status === "loading") return <div role="status" className="mx-2.5 mt-2.5 rounded-[4px] bg-white p-8 shadow-card">{t("data.loading")}</div>;
   if (page.data) return <CmsPage page={page.data} />;

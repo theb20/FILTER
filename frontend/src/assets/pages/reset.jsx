@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useI18n } from "../i18n/i18nContext.js";
 import { request } from "../lib/api.js";
+import { usePrivatePage } from "../lib/seo.js";
 
 const field =
   "w-full rounded-[3px] border bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-action";
@@ -22,9 +23,7 @@ export default function Reset() {
   const apiErr = (r) => (r.status === 429 ? "auth.err.throttle" : r.status === 0 || r.status >= 500 ? "auth.err.unavailable"
     : r.fields?.some((f) => f.code === "PASSWORD_COMPROMISED") ? "auth.err.compromised" : r.code === "INVALID_CODE" ? "reset.err.code" : "auth.err.rejected");
 
-  useEffect(() => {
-    document.title = t("meta.reset");
-  }, [t]);
+  usePrivatePage(t("meta.reset")); // page privée ou utilitaire : non indexée
 
   const submitEmail = async (e) => {
     e.preventDefault();

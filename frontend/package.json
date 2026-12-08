@@ -10,13 +10,15 @@
     "preview": "../scripts/infisical-run.sh dev -- npm run preview:local",
     "preview:local": "vite preview",
     "tailwind:init": "tailwindcss init -p",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:seo": "vite build && node scripts/prerender.mjs"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.9.0",
     "axios": "^1.12.2",
     "clsx": "^2.1.1",
     "dotenv": "^17.2.3",
+    "firebase": "^9.14.0",
     "framer-motion": "^12.23.24",
     "gsap": "^3.15.1",
     "leaflet": "^1.9.4",
@@ -40,6 +42,7 @@
     "autoprefixer": "^10.4.21",
     "babel-plugin-react-compiler": "^19.1.0-rc.3",
     "npm-check-updates": "^19.1.1",
+    "playwright": "^1.62.0",
     "postcss": "^8.5.6",
     "prettier": "^3.6.2",
     "tailwindcss": "^4.1.14",

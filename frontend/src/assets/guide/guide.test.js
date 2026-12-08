@@ -76,7 +76,7 @@ describe("préférences", () => {
 });
 
 describe("couverture de la boutique", () => {
-  const pages = ["/", "/category", "/card", "/basket", "/quote", "/contact", "/profil", "/blog", "/blog/mon-article", "/brands", "/terms", "/refund", "/privacy"];
+  const pages = ["/", "/category", "/card", "/produit/filtre-hydraulique-hf6177", "/basket", "/quote", "/contact", "/profil", "/blog", "/blog/mon-article", "/brands", "/terms", "/refund", "/privacy"];
   it.each(pages)("%s a une visite", (p) => expect(tourForPath(TOURS, p)).toBeDefined());
   it("chaque page n'a qu'une seule visite", () => {
     for (const p of pages) expect(TOURS.filter((t) => t.match(p)).length).toBe(1);

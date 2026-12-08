@@ -1,15 +1,13 @@
-import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { fetchBrands, useAsync } from "../lib/catalog.js";
 import { useI18n } from "../i18n/i18nContext.js";
+import { useSeo } from "../lib/seo.js";
 
 // Marques du catalogue (gérées au backoffice : Catalogue > Marques).
 export default function Brands() {
   const { t, lang } = useI18n();
   const { status, data } = useAsync(fetchBrands, [lang]);
-  useEffect(() => {
-    document.title = t("meta.page", { title: t("info.brands") });
-  }, [t]);
+  useSeo({ title: t("meta.page", { title: t("info.brands") }), description: t("meta.brandsDesc"), path: "/brands" });
   const brands = data ?? [];
   return (
     <section className="mx-2.5 mt-2.5 rounded-[4px] bg-white p-8 shadow-card">

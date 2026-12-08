@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { request } from "../lib/api.js";
 import { useAuth } from "../store/authStore.js";
 import { useI18n } from "../i18n/i18nContext.js";
+import { usePrivatePage } from "../lib/seo.js";
 
 // Lien reçu par e-mail après l'inscription : confirme l'adresse (jeton à usage unique).
 export default function VerifyEmail() {
@@ -13,8 +14,8 @@ export default function VerifyEmail() {
   const done = useRef(false);
   const signedIn = useAuth((a) => a.status === "authenticated");
 
+  usePrivatePage(t("meta.sign")); // page utilitaire : non indexée
   useEffect(() => {
-    document.title = t("meta.sign");
     if (!token || done.current) return;
     done.current = true;
     window.history.replaceState(null, "", "/verify-email"); // le jeton ne reste pas dans l'adresse

@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useSite } from "../store/siteStore.js";
 import CmsPage from "../components/CmsPage.jsx";
 import { fetchPage } from "../lib/content.js";
 import { useAsync } from "../lib/catalog.js";
 import { useI18n } from "../i18n/i18nContext.js";
+import { textExcerpt, useSeo } from "../lib/seo.js";
 import {
   Shield,
   Cookie,
@@ -99,9 +100,6 @@ function LegacyPrivacyPage() {
   const SITE = useSite();
   const [expandedSection, setExpandedSection] = useState(null);
 
-  useEffect(() => {
-    document.title = t("meta.privacy");
-  }, [t]);
   const lastUpdated = "17 octobre 2025";
 
   const toggleSection = (id) => {
@@ -660,9 +658,9 @@ function LegacyPrivacyPage() {
 export default function PrivacyPolicyPage() {
   const { t, lang } = useI18n();
   const page = useAsync(() => fetchPage("privacy").catch(() => null), [lang]);
-  useEffect(() => {
-    if (page.data) document.title = t("meta.page", { title: page.data.title });
-  }, [t, page.data]);
+  useSeo(page.data
+    ? { title: t("meta.page", { title: page.data.title }), description: textExcerpt(page.data.body), path: "/privacy" }
+    : { title: t("meta.privacy"), description: t("meta.privacyDesc"), path: "/privacy" });
   if (page.status === "loading") return <div role="status" className="mx-2.5 mt-2.5 rounded-[4px] bg-white p-8 shadow-card">{t("data.loading")}</div>;
   return page.data ? <CmsPage page={page.data} /> : <LegacyPrivacyPage />;
 }

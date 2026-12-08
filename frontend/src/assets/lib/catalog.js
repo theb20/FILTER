@@ -16,6 +16,7 @@ export function adaptSummary(s) {
   const mode = s.price?.mode ?? "fixed";
   return {
     id: s.id,
+    slug: s.slug ?? "",
     name: s.name,
     reference: s.sku,
     brand: s.brand?.name ?? "",

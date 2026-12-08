@@ -8,6 +8,7 @@ import { useI18n } from "../i18n/i18nContext.js";
 import { useAuth } from "../store/authStore.js";
 import { useSite } from "../store/siteStore.js";
 import { fetchProducts, guessReference, recallWebHit, recallWebResults, searchWebImages, useAsync, webHitId } from "../lib/catalog.js";
+import { usePrivatePage } from "../lib/seo.js";
 
 // Mots d'au moins quatre lettres, hors mots vides : servent à rapprocher le produit trouvé de notre propre catalogue.
 const STOP = new Set(["pour", "avec", "sans", "dans", "tous", "tout", "votre", "notre", "plus", "filtre", "filtres"]);
@@ -37,9 +38,8 @@ export default function WebResult() {
 
   const reference = useMemo(() => (hit ? guessReference(hit.title) : ""), [hit]);
 
-  useEffect(() => {
-    if (hit) document.title = `${hit.title} — ${t("web.detail.title")}`;
-  }, [hit, t]);
+  // Résultat de recherche web (contenu d'un tiers, temporaire) : jamais indexé.
+  usePrivatePage(hit ? `${hit.title} — ${t("web.detail.title")}` : t("web.detail.title"));
 
   // Les photos sont cherchées à l'ouverture de la fiche : c'est le geste du visiteur qui déclenche l'appel payant.
   useEffect(() => {

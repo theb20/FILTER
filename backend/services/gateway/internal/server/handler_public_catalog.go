@@ -182,7 +182,7 @@ func (h *handler) brandIndex(ctx context.Context, c pb.CatalogAdminServiceClient
 
 func (h *handler) summary(p *pb.Product, cats map[string]*pb.Category, brands map[string]*pb.Brand, locale string) api.ProductSummary {
 	name, _ := pickText(p.GetName(), locale)
-	out := api.ProductSummary{ID: uuidOf(p.GetId()), Sku: p.GetSku(), Name: name, Category: categoryRef(cats, p.GetCategoryId(), locale), Price: publicPrice(p), Availability: publicAvailability(p)}
+	out := api.ProductSummary{ID: uuidOf(p.GetId()), Sku: p.GetSku(), Name: name, Slug: api.NewOptString(p.GetSlug()), Category: categoryRef(cats, p.GetCategoryId(), locale), Price: publicPrice(p), Availability: publicAvailability(p)}
 	if b := brands[p.GetBrandId()]; b != nil {
 		out.Brand = api.NewOptNilBrand(publicBrand(b))
 	} else {

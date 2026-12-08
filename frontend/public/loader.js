@@ -27,6 +27,17 @@
         }
         
         /**
+         * Page pré-rendue (npm run build:seo) : le contenu est déjà dans le HTML, l'écran de chargement ne doit pas le
+         * masquer (il retarderait le premier affichage utile, mesuré par les moteurs : LCP).
+         */
+        var root = document.getElementById('root');
+        if (root && root.childElementCount > 0) {
+          var screen = document.getElementById('loading-screen');
+          if (screen && screen.parentNode) screen.parentNode.removeChild(screen);
+          return;
+        }
+
+        /**
          * Initialize loading screen auto-hide on page load
          */
         window.addEventListener('load', function() {

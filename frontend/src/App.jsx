@@ -73,6 +73,7 @@ function App() {
               <Route path="/category" element={<Category />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/card" element={<Card />} />
+              <Route path="/produit/:slug" element={<Card />} />
               <Route path="/profil" element={<Profil />} />
               <Route path="/secure-account" element={<SecureAccount />} />
               <Route path="/quote" element={<Quote />} />

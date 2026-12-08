@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import LineArt from "../components/LineArt.jsx";
@@ -11,13 +11,16 @@ import { fetchBrands, fetchCategories, fetchSectors, useAsync } from "../lib/cat
 import { fetchHomeSettings, fetchPage, fetchPartners, leadParagraphs } from "../lib/content.js";
 import { MarkdownInline } from "../components/Markdown.jsx";
 import { useSite } from "../store/siteStore.js";
+import { SITE_URL, absoluteUrl, useSeo } from "../lib/seo.js";
+import JsonLd from "../components/JsonLd.jsx";
 
 const btnPrimary =
   "inline-flex items-center gap-2 rounded-[3px] bg-action px-5 py-2.5 font-bold text-black hover:bg-action-dark transition-colors";
 
 export default function Home() {
   const { t, lang } = useI18n();
-  const CLAIMS = useSite().claims;
+  const SITE = useSite();
+  const CLAIMS = SITE.claims;
   const CATEGORIES = useAsync(fetchCategories, [lang]).data ?? [];
   const SECTORS = useAsync(fetchSectors, [lang]).data ?? [];
   // Partenaires saisis au backoffice ; à défaut, les logos des marques.
@@ -33,16 +36,31 @@ export default function Home() {
   const carousel = useRef(null);
 
 
-  useEffect(() => {
-    document.title = t("meta.home");
-  }, [t]);
+  useSeo({ title: t("meta.home"), description: t("meta.homeDesc"), path: "/" });
 
   const scrollCarousel = (dir) => {
     carousel.current?.scrollBy({ left: dir * 340, behavior: "smooth" });
   };
 
+  // Données structurées : le site (nom affiché dans les résultats) et l'organisation, à partir des informations
+  // saisies au backoffice (Contenu du site › Informations du site) ; une valeur absente n'est pas déclarée.
+  const sameAs = [SITE.linkedinUrl, SITE.facebookUrl, SITE.youtubeUrl].filter(Boolean);
+  const structured = [
+    { "@context": "https://schema.org", "@type": "WebSite", name: "FilterFinder", url: `${SITE_URL}/`, inLanguage: "fr" },
+    ...(SITE.name ? [{
+      "@context": "https://schema.org", "@type": "Organization", name: SITE.name, url: `${SITE_URL}/`,
+      logo: absoluteUrl(SITE.logoUrl || "/img/logo/web-app-manifest-512x512.png"),
+      ...(SITE.email ? { email: SITE.email } : {}),
+      ...(SITE.phone ? { telephone: SITE.phone } : {}),
+      ...(SITE.address ? { address: { "@type": "PostalAddress", streetAddress: SITE.address } } : {}),
+      ...(SITE.phone || SITE.email ? { contactPoint: [{ "@type": "ContactPoint", contactType: "customer service", ...(SITE.phone ? { telephone: SITE.phone } : {}), ...(SITE.email ? { email: SITE.email } : {}) }] } : {}),
+      ...(sameAs.length ? { sameAs } : {}),
+    }] : []),
+  ];
+
   return (
     <div className="space-y-2.5 pb-0 pt-2.5">
+      <JsonLd data={structured} />
       <Hero />
       <Latest />
 
