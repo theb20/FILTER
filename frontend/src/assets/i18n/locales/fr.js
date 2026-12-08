@@ -17,6 +17,9 @@ export default {
   "nav.openMenu": "Ouvrir le menu", "nav.closeMenu": "Fermer le menu", "nav.home": "Accueil", "nav.homeAria": "FilterFinder — accueil",
   "nav.myAccount": "Mon compte",
   "search.placeholder": "Saisissez un article, modèle, SKU ou référence", "search.button": "Rechercher",
+  "search.suggestions": "Suggestions", "search.noHint": "Aucune suggestion ne correspond",
+  "search.seeAll": "Voir tous les résultats pour « {q} »",
+  "search.kind.product": "Produit", "search.kind.brand": "Marque", "search.kind.category": "Catégorie",
   "lang.label": "Langue", "currency.label": "Devise",
   "lang.en": "English", "lang.fr": "Français", "lang.es": "Español",
 
