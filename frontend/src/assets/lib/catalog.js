@@ -34,8 +34,11 @@ export function adaptSummary(s) {
 
 /** Fiche complète : le résumé plus description, caractéristiques, médias, références croisées, compatibilités. @param {any} p */
 export function adaptProduct(p) {
+  // La fiche complète n'a pas de champ `image` (contrat : seulement `media`) : la vignette est la première photo.
+  const cover = [...(p.media ?? [])].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))[0];
   return {
     ...adaptSummary(p),
+    image: p.image?.url ?? cover?.url ?? null,
     description: p.description ?? "",
     attributes: /** @type {{key: string, label: string, unit: string | null, value: string | number | boolean}[]} */ (p.attributes ?? []),
     media: /** @type {{id: string, url: string, alt: string | null}[]} */ (p.media ?? []),
