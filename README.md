@@ -31,22 +31,37 @@
 | Backoffice (Next.js) | http://localhost:3100/login |
 | API (gateway) | http://127.0.0.1:8080 (`/healthz`) |
 
-### Clés et réglages locaux : le fichier `backend/.env`
+### Secrets et configuration avec Infisical
 
-Les secrets du poste de développement se mettent dans **un seul fichier**, `backend/.env` :
+Le projet utilise Infisical Cloud EU au démarrage (pas pendant la construction des images). Le Project ID et la région sont configurés dans [`.infisical.yaml`](./.infisical.yaml). Installez le CLI, puis créez le fichier local contenant uniquement les identifiants Universal Auth :
 
+```sh
+npm install --global @infisical/cli
+if [ ! -f backend/.env.infisical ]; then cp .env.infisical.example backend/.env.infisical; fi
+chmod 600 backend/.env.infisical
+# Remplir INFISICAL_CLIENT_ID et INFISICAL_CLIENT_SECRET dans ce fichier local.
 ```
-cp backend/.env.example backend/.env && chmod 600 backend/.env    # une seule fois
-# puis remplissez les lignes utiles et relancez, depuis la racine :
-./dev.sh up
+
+Le fichier `backend/.env.infisical` est ignoré par Git. Ne collez jamais son contenu dans le code ou dans un ticket. Les secrets applicatifs sont à créer dans le projet Infisical, dans le dossier `/`, avec les noms utilisés par l'application (notamment `BRAVE_SEARCH_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY` et `POSTGRES_PASSWORD` pour Compose). Les variables de configuration comme `API_URL`, `ALLOWED_ORIGINS`, `MAIL_FROM`, `SITE_URL` et `BACKOFFICE_URL` peuvent également y être gérées.
+
+Les scripts de développement récupèrent les secrets de l'environnement `dev` :
+
+```sh
+./dev.sh up                       # site, backoffice et backend local
+cd frontend && npm run dev        # site seul
+cd backoffice && npm run dev      # backoffice seul
+./backend/scripts/dev-local.sh up # backend seul
+./scripts/compose-infisical.sh up --build # variante Docker Compose (développement)
 ```
 
-`./dev.sh` le charge avant de démarrer les services ; tout est décrit dans `backend/.env.example`. Le déploiement en conteneurs a son propre fichier, `backend/deploy/.env`. À savoir :
+Les environnements `staging` et `prod` doivent exister dans le projet Infisical et contenir leurs propres valeurs. Un lancement ciblé peut utiliser `./scripts/infisical-run.sh prod -- <commande-de-demarrage>`. Les identifiants peuvent venir du fichier local ignoré ou de variables sécurisées fournies par la plateforme d'exécution.
 
-- **`backend/.env` est ignoré par git** et ne doit jamais être committé, envoyé ni recopié ailleurs ; seul `backend/.env.example`, sans valeur, est suivi.
-- Le fichier **n'est pas exécuté** : une valeur contenant `$(…)` reste du texte.
-- Une variable **déjà exportée dans votre terminal l'emporte** sur le fichier (pratique pour un essai ponctuel).
-- Une ligne `CLE=` (vide) ou commentée laisse la **valeur par défaut**.
+Les anciens fichiers `backend/.env` et `backend/deploy/.env` ne sont plus chargés par les scripts. Ils ne sont pas supprimés automatiquement : gardez-les jusqu'à ce que les secrets nécessaires soient présents dans Infisical et que le démarrage ait été validé. `backend/.env.example` et `backend/deploy/.env.example` restent des inventaires de variables, pas des sources de secrets actives.
+
+Les clés de chiffrement TOTP et des numéros bancaires sont volontairement des fichiers protégés (`0600`), pas des variables d'environnement. Le lancement local continue de créer/conserver ces clés dans `~/.filterfinder/secrets`. En production, les fichiers de clés JWT et de chiffrement doivent être montés ou matérialisés par la plateforme depuis un stockage de secrets, puis référencés par les variables `*_FILE` attendues par les services. Le Docker Compose présent est limité au développement ; aucun pipeline de déploiement production n'existe dans le dépôt.
+
+La Machine Identity `es-holding` a actuellement le rôle Admin selon les informations fournies : remplacez-le par un rôle projet **en lecture seule**, limité au projet, aux environnements et aux chemins nécessaires.
+
 - Les clés n'entrent **jamais en base de données** : le backoffice n'enregistre que le *nom* de la variable qui porte la clé (par exemple `BRAVE_SEARCH_API_KEY` pour la recherche web).
 - Ne mettez **aucun secret** dans `frontend/.env` : tout ce qui commence par `VITE_` part dans le navigateur.
 

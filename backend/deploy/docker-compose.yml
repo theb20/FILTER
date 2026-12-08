@@ -1,8 +1,7 @@
 # Développement local : réseau Docker PRIVÉ ; seuls le gateway (8080) et, pour les outils locaux, PostgreSQL/NATS en
 # 127.0.0.1 sont publiés.
 #
-#   cp deploy/.env.example deploy/.env      # puis renseigner POSTGRES_PASSWORD
-#   make generate && docker compose -f deploy/docker-compose.yml --env-file deploy/.env up --build
+#   make generate && ../../scripts/compose-infisical.sh up --build
 #
 # NON TESTÉ : Docker n'est pas installé sur la machine de développement. Les mêmes composants (PostgreSQL 17, NATS
 # JetStream) ont été exécutés en local hors Docker (tests d'intégration, gateway ↔ identity ↔ PostgreSQL ↔ NATS).
@@ -17,6 +16,7 @@ services:
       IDENTITY_ADDR: identity:9001
       REDIS_URL: redis://redis:6379/0 # limitation de débit partagée (obligatoire hors développement)
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      SEARCH_NETWORK_PEPPER: ${SEARCH_NETWORK_PEPPER:-}
       COOKIE_SECURE: "false" # développement en http ; la production exige Secure
     ports: ["127.0.0.1:8080:8080"]
     depends_on:
@@ -29,9 +29,21 @@ services:
     environment:
       ENV: dev # clés éphémères : développement UNIQUEMENT (la production exige JWT_KEY_*_FILE)
       STORE: postgres
-      DATABASE_URL: postgres://filterfinder:${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans deploy/.env}@postgres:5432/identity?sslmode=disable
+      DATABASE_URL: postgres://filterfinder:${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans Infisical}@postgres:5432/identity?sslmode=disable
       NATS_URL: nats://nats:4222
       IDENTITY_GRPC_ADDR: ":9001"
+      STAFF_TOTP_KEY_FILE: /run/secrets/staff_totp_key
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Identity n'envoie AUCUN e-mail : il publie des événements. L'envoi appartient au service
+      # notification, qui porte la clé Resend et les gabarits. SITE_URL et BACKOFFICE_URL ne servent plus ici
+      # qu'à la boîte d'envoi de développement (DEV_MAIL_FILE), absente de ce déploiement.
+      SITE_URL: ${SITE_URL:-http://localhost:5173}
+      BACKOFFICE_URL: ${BACKOFFICE_URL:-http://localhost:3100}
+      OAUTH_CALLBACK_URL: ${OAUTH_CALLBACK_URL:-http://localhost:5173/v1/auth/oauth/google/callback}
+      OAUTH_REDIRECT_URIS: ${OAUTH_REDIRECT_URIS:-http://localhost:5173/oauth/callback}
+    secrets:
+      - staff_totp_key
     expose: ["9001"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -42,8 +54,8 @@ services:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: filterfinder
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans deploy/.env}
-      POSTGRES_DB: identity # une base par service (autres bases créées avec les autres services)
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans Infisical}
+      POSTGRES_DB: identity # une base par service ; les autres sont créées par postgres-init
     ports: ["127.0.0.1:5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
@@ -84,3 +96,7 @@ volumes:
   pgdata: {}
   redisdata: {}
   natsdata: {}
+
+secrets:
+  staff_totp_key:
+    file: ${STAFF_TOTP_KEY_FILE_PATH:?le script compose doit fournir le chemin de la clé TOTP}

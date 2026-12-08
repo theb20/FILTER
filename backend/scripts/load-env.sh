@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# Charge backend/.env dans l'environnement des services lancés par ./dev.sh (le dossier est passé en argument).
+# Charge un fichier KEY=value dans l'environnement. Les secrets ne sont jamais exécutés comme du code.
 #
 # Règles tenues ici :
 #  - le fichier n'est JAMAIS exécuté : chaque ligne est lue comme « CLÉ=valeur » (une valeur contenant $(…) ou `…`
 #    reste du texte) ;
-#  - une variable déjà présente dans l'environnement du terminal GAGNE sur le fichier (essai ponctuel :
-#    « BRAVE_SEARCH_API_KEY=xxx ./dev.sh up ») ;
+#  - une variable déjà présente dans l'environnement du terminal GAGNE sur le fichier ;
 #  - le fichier contient des secrets : il est ignoré par git (.gitignore) et doit rester lisible par vous seul.
 
 ff_load_env() {
   local root="$1" file line key value perm
-  file="$root/.env"
+  file="${2:-$root/.env}"
   [ -f "$file" ] || return 0
 
   perm="$(stat -f '%OLp' "$file" 2>/dev/null || stat -c '%a' "$file" 2>/dev/null || echo '')"
@@ -43,6 +42,6 @@ ff_load_env() {
     loaded=$((loaded + 1))
   done < "$file"
 
-  [ "$loaded" -gt 0 ] && echo "• .env : $loaded variable(s) chargée(s)${kept:+, $kept déjà définie(s) dans le terminal}"
+  [ "$loaded" -gt 0 ] && echo "• $(basename "$file") : $loaded variable(s) chargée(s)${kept:+, $kept déjà définie(s) dans le terminal}"
   return 0
 }

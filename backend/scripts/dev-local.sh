@@ -10,8 +10,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-# Secrets et réglages locaux : backend/.env (ignoré par git). Une variable déjà exportée dans le terminal reste prioritaire.
-. "$ROOT/scripts/load-env.sh"; ff_load_env "$ROOT"
+if [ "${1:-}" = "up" ] && [ "${FF_INFISICAL_ACTIVE:-}" != "1" ]; then
+  exec "$ROOT/../scripts/infisical-run.sh" dev -- "$0" "$@"
+fi
 D="${FF_DEV_DIR:-$HOME/.filterfinder}"
 PG_PORT="${FF_PG_PORT:-5433}"; NATS_PORT="${FF_NATS_PORT:-4223}"
 GW_ADDR="${FF_GATEWAY_ADDR:-127.0.0.1:8080}"; ID_ADDR="${FF_IDENTITY_ADDR:-127.0.0.1:9001}"; SRC_ADDR="${FF_SOURCING_ADDR:-127.0.0.1:9002}"; CAT_ADDR="${FF_CATALOG_ADDR:-127.0.0.1:9003}"; FIN_ADDR="${FF_FINANCE_ADDR:-127.0.0.1:9005}"; CON_ADDR="${FF_CONTENT_ADDR:-127.0.0.1:9004}"
@@ -79,15 +80,15 @@ up() {
   (cd "$ROOT/services/content" && go build -o "$D/bin/content" ./cmd/content)
   common_env
   stop_app
-  # E-mails réels (Resend). Comme pour Brave, la clé vient de backend/.env (ou d'une variable déjà exportée,
-  # qui reste prioritaire) ; elle n'est jamais écrite dans un journal ni passée en argument.
+  # E-mails réels (Resend). La clé vient d'Infisical ou de l'environnement du processus ;
+  # elle n'est jamais écrite dans un journal ni passée en argument.
   # Sans elle, seule la boîte d'envoi de développement ($D/log/mail.log) est alimentée.
-  if [ -z "${RESEND_API_KEY:-}" ]; then echo "ℹ RESEND_API_KEY absente : aucun e-mail réel ne part, voir $D/log/mail.log. Renseignez-la dans backend/.env (modèle : backend/.env.example)"; fi
+  if [ -z "${RESEND_API_KEY:-}" ]; then echo "ℹ RESEND_API_KEY absente : aucun e-mail réel ne part, voir $D/log/mail.log. Ajoutez-la dans Infisical (environnement dev)."; fi
   IDENTITY_GRPC_ADDR="$ID_ADDR" nohup "$D/bin/identity" >"$D/log/identity.log" 2>&1 </dev/null & echo $! > "$D/run/identity.pid"
   for _ in $(seq 1 30); do nc -z "${ID_ADDR%:*}" "${ID_ADDR##*:}" 2>/dev/null && break; sleep 0.5; done
-  # Service sourcing. La clé Brave est lue dans l'ENVIRONNEMENT du shell qui lance ce script (export BRAVE_SEARCH_API_KEY=…) :
+  # Service sourcing. La clé Brave est lue dans l'environnement injecté par Infisical :
   # elle n'est écrite dans AUCUN fichier ni journal et n'est jamais transmise en argument.
-  if [ -z "${BRAVE_SEARCH_API_KEY:-}" ]; then echo "ℹ BRAVE_SEARCH_API_KEY absente : les appels à Brave échoueront (« secret_missing »). Renseignez-la dans backend/.env (modèle : backend/.env.example), puis ./dev.sh up"; fi
+  if [ -z "${BRAVE_SEARCH_API_KEY:-}" ]; then echo "ℹ BRAVE_SEARCH_API_KEY absente : les appels à Brave échoueront (« secret_missing »). Ajoutez-la dans Infisical (environnement dev), puis ./dev.sh up"; fi
   DATABASE_URL="$(url_src)" SOURCING_GRPC_ADDR="$SRC_ADDR" nohup "$D/bin/sourcing" >"$D/log/sourcing.log" 2>&1 </dev/null & echo $! > "$D/run/sourcing.pid"
   for _ in $(seq 1 30); do nc -z "${SRC_ADDR%:*}" "${SRC_ADDR##*:}" 2>/dev/null && break; sleep 0.5; done
   DATABASE_URL="$(url_cat)" CATALOG_GRPC_ADDR="$CAT_ADDR" nohup "$D/bin/catalog" >"$D/log/catalog.log" 2>&1 </dev/null & echo $! > "$D/run/catalog.pid"

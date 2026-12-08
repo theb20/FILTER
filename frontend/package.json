@@ -4,9 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "../scripts/infisical-run.sh dev -- npm run dev:local",
+    "dev:local": "vite",
     "build": "vite build",
-    "preview": "vite preview",
+    "preview": "../scripts/infisical-run.sh dev -- npm run preview:local",
+    "preview:local": "vite preview",
     "tailwind:init": "tailwindcss init -p",
     "test": "vitest run"
   },

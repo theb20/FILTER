@@ -3,9 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3100",
+    "dev": "../scripts/infisical-run.sh dev -- npm run dev:local",
+    "dev:local": "next dev -p 3100",
     "build": "next build",
-    "start": "next start",
+    "start": "../scripts/infisical-run.sh prod -- npm run start:local",
+    "start:local": "next start",
     "lint": "eslint",
     "test": "vitest run"
   },

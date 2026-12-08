@@ -12,8 +12,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-# Secrets et réglages locaux : backend/.env (ignoré par git). Une variable déjà exportée dans le terminal reste prioritaire.
-. "$ROOT/backend/scripts/load-env.sh"; ff_load_env "$ROOT/backend"
+if [ "${1:-}" = "up" ] && [ "${FF_INFISICAL_ACTIVE:-}" != "1" ]; then
+  exec "$ROOT/scripts/infisical-run.sh" dev -- "$0" "$@"
+fi
 D="${FF_DEV_DIR:-$HOME/.filterfinder}"
 SITE_PORT=5173; BO_PORT=3100
 mkdir -p "$D"/{log,run}
