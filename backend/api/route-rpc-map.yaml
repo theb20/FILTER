@@ -1023,3 +1023,33 @@ routes:
 - method: DELETE
   path: /admin/suppressions/{email}
   rpc: notification.Unblock
+- method: POST
+  path: /webhooks/payments/{provider}
+  rpc: financeadmin.HandlePaymentNotification
+- method: POST
+  path: /me/quote-requests/{id}/payments
+  rpc: financeadmin.StartQuotePayment
+- method: POST
+  path: /me/quote-payments/{id}/check
+  rpc: financeadmin.CheckQuotePayment
+- method: GET
+  path: /admin/finance/payment-settings
+  rpc: financeadmin.GetPaymentSettings
+- method: PUT
+  path: /admin/finance/payment-settings
+  rpc: financeadmin.PutPaymentSettings
+- method: GET
+  path: /admin/finance/quote-payments
+  rpc: financeadmin.ListQuotePayments
+- method: POST
+  path: /admin/finance/quote-payments/{id}/confirm
+  rpc: financeadmin.ConfirmQuotePayment
+- method: POST
+  path: /admin/finance/quote-payments/{id}/reject
+  rpc: financeadmin.RejectQuotePayment
+- method: POST
+  path: /admin/finance/quote-payments/{id}/check
+  rpc: financeadmin.CheckQuotePayment
+- method: POST
+  path: /admin/finance/quote-payments/{id}/accounting
+  rpc: financeadmin.RecordQuotePaymentAccounting

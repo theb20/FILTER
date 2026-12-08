@@ -17,7 +17,7 @@ describe("chiffrage du devis (même résultat que le service)", () => {
   });
   it("une ligne sans prix n'a pas de total", () => expect(lineTotal({ reference: "X", quantity: 4 })).toBeNull());
   it("n'empêche l'envoi que sur les règles du service", () => {
-    const ok: QDraft = { number: "DEV-1", version: "1", incoterm: "", correspondent: "", other: 0, acompte: 0, annexes: [], lines: [{ reference: "A", quantity: 1, unitPrice: 100 }], discountPct: 0, shipping: 0, vatRate: 18, validUntil: "2099-01-01", deliveryPlace: "", deliveryDelay: "", paymentTerms: "", intro: "Bonjour", internalNote: "", followUpAt: "" };
+    const ok: QDraft = { number: "DEV-1", version: "1", incoterm: "", correspondent: "", other: 0, acompte: 0, annexes: [], lines: [{ reference: "A", quantity: 1, unitPrice: 100 }], discountPct: 0, shipping: 0, vatRate: 18, validUntil: "2099-01-01", deliveryPlace: "", deliveryDelay: "", paymentTerms: "", intro: "Bonjour", internalNote: "", followUpAt: "", paymentMethods: ["bank_transfer"], amountDue: "total" };
     expect(readiness(ok).blocking).toEqual([]);
     // Sans message d'accompagnement : conseillé, jamais bloquant.
     expect(readiness({ ...ok, intro: " " }).blocking).toEqual([]);

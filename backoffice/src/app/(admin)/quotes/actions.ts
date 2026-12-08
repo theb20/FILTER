@@ -35,6 +35,7 @@ function body(requestId: string, d: QDraft, status: "draft" | "sent", sentAt?: s
     annexes: d.annexes.length ? d.annexes.map((a) => ({ url: a.url, caption: clean(a.caption ?? "") })) : undefined,
     validUntil: iso(d.validUntil), deliveryPlace: clean(d.deliveryPlace), deliveryDelay: clean(d.deliveryDelay), paymentTerms: clean(d.paymentTerms),
     intro: clean(d.intro), internalNote: clean(d.internalNote), followUpAt: iso(d.followUpAt), sentAt,
+    paymentMethods: d.paymentMethods.length ? d.paymentMethods : undefined, amountDue: d.amountDue,
     lines: d.lines.map((l) => ({
       reference: l.reference.trim(), name: clean(l.name ?? ""), quantity: l.quantity, unitPrice: l.unitPrice ?? undefined, discountPct: l.discountPct || undefined,
       leadTime: clean(l.leadTime ?? ""), image: clean(l.image ?? ""), note: clean(l.note ?? ""), internal: clean(l.internal ?? ""), optional: l.optional || undefined, custom: l.custom || undefined, productId: l.productId,

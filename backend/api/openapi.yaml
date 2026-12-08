@@ -117,6 +117,9 @@ tags:
 - name: Admin · Produits
   description: 'Produits : fiche, cycle de vie (brouillon, à valider, publié, archivé), versions. Service : catalog.'
   x-status: validated
+- name: Paiement des devis
+  description: 'Paiement d''un devis répondu : Mobile Money en ligne (CinetPay) ou virement bancaire confirmé par l''équipe. Service : finance.'
+  x-status: validated
 - name: Admin · Finance
   description: 'Comptabilité : plan, journaux, exercices, écritures, grand livre, balance, approbations. Service : finance.'
   x-status: validated
@@ -2909,10 +2912,12 @@ paths:
     post:
       operationId: receivePaymentWebhook
       tags:
-      - Paiement
-      summary: Webhook du prestataire de paiement
-      description: 'Corps et en-têtes de signature PROPRES au prestataire : vérifiés par son adaptateur (le format exact sera repris de la documentation
-        officielle avant implémentation). Toujours idempotent (`provider_events`).'
+      - Paiement des devis
+      summary: Notification du prestataire de paiement
+      description: 'Corps OPAQUE propre au prestataire, transmis brut au service finance. CinetPay (API v1) : le corps porte `notify_token`,
+        `merchant_transaction_id` et `transaction_id` ; le jeton est comparé à celui reçu à l''initialisation, puis le statut est TOUJOURS relu
+        auprès de CinetPay avant d''être pris en compte. Idempotent : une notification répétée ne crée rien de plus. Une notification inconnue
+        ou invalide reçoit quand même 200 (le prestataire n''a rien à corriger ; rien n''est révélé).'
       parameters:
       - name: provider
         in: path
@@ -2920,7 +2925,7 @@ paths:
         schema:
           type: string
           enum:
-          - geniuspay
+          - cinetpay
       security: []
       requestBody:
         required: true
@@ -2937,13 +2942,315 @@ paths:
                 $ref: '#/components/schemas/WebhookAck'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-provider-specific: true
+  /me/quote-requests/{id}/payments:
+    post:
+      operationId: startMyQuotePayment
+      tags:
+      - Paiement des devis
+      summary: Payer un devis reçu
+      description: 'Le MONTANT n''est jamais fourni par le navigateur : il est recalculé depuis le devis envoyé (acompte ou total, selon le
+        réglage du devis) moins ce qui est déjà payé. `mobile_money` renvoie l''adresse de la page CinetPay (`redirectUrl`) ; un paiement
+        Mobile Money encore en attente est réutilisé plutôt que dupliqué. `bank_transfer` enregistre la DÉCLARATION du client (« j''ai
+        effectué le virement »), que l''équipe confirme à réception. 422 si le moyen n''est pas proposé sur ce devis, si le devis a expiré
+        ou est clos, ou si le montant sort des limites du prestataire (100 à 2 500 000 F CFA) ; 409 si tout est déjà payé ou si un virement
+        déclaré attend sa confirmation ; 503 (`PAYMENT_PROVIDER_UNAVAILABLE`) si le prestataire ne répond pas.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - customerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartQuotePaymentInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePaymentStarted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-      x-provider-specific: true
+  /me/quote-payments/{id}/check:
+    post:
+      operationId: checkMyQuotePayment
+      tags:
+      - Paiement des devis
+      summary: Relire le statut d'un paiement (retour de la page de paiement)
+      description: Interroge le prestataire pour un paiement Mobile Money encore en attente ; sinon renvoie l'état enregistré. Seul le titulaire
+        du devis y a accès.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - customerAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyQuotePayment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /admin/finance/payment-settings:
+    get:
+      operationId: adminFinancePaymentSettingsGet
+      tags:
+      - Admin · Finance
+      summary: Réglages du paiement des devis
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancePaymentSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: payments:read
+    put:
+      operationId: adminFinancePaymentSettingsPut
+      tags:
+      - Admin · Finance
+      summary: Modifier les réglages du paiement des devis
+      description: Coordonnées bancaires affichées au client, activation du Mobile Money, et comptes utilisés pour l'écriture d'encaissement.
+        Les clés CinetPay ne passent JAMAIS par ici (variables d'environnement du service finance).
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinancePaymentSettingsInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancePaymentSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: payments:settings
+  /admin/finance/quote-payments:
+    get:
+      operationId: adminFinanceQuotePaymentsList
+      tags:
+      - Admin · Finance
+      summary: Paiements des devis
+      parameters:
+      - name: requestId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/QuotePaymentStatus'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePaymentAdminPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: payments:read
+  /admin/finance/quote-payments/{id}/confirm:
+    post:
+      operationId: adminFinanceQuotePaymentsConfirm
+      tags:
+      - Admin · Finance
+      summary: Confirmer la réception d'un virement
+      description: Le paiement passe à `succeeded`, l'encaissement est enregistré en comptabilité (écriture en BROUILLON) et le client reçoit
+        un e-mail. Seulement pour un virement déclaré (`awaiting_confirmation`).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmQuotePaymentInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePaymentAdmin'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-required-permission: payments:reconcile
+  /admin/finance/quote-payments/{id}/reject:
+    post:
+      operationId: adminFinanceQuotePaymentsReject
+      tags:
+      - Admin · Finance
+      summary: Refuser un virement déclaré mais non reçu
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectQuotePaymentInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePaymentAdmin'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-required-permission: payments:reconcile
+  /admin/finance/quote-payments/{id}/check:
+    post:
+      operationId: adminFinanceQuotePaymentsCheck
+      tags:
+      - Admin · Finance
+      summary: Relire le statut d'un paiement Mobile Money auprès du prestataire
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePaymentAdmin'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-permission: payments:read
+  /admin/finance/quote-payments/{id}/accounting:
+    post:
+      operationId: adminFinanceQuotePaymentsAccounting
+      tags:
+      - Admin · Finance
+      summary: Enregistrer l'encaissement en comptabilité (si les réglages manquaient lors du paiement)
+      description: Idempotent. Crée l'opération de recette et son écriture en BROUILLON ; ne fait rien si elle existe déjà.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePaymentAdmin'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: finance:write
   /admin/attribute-defs:
     get:
       operationId: adminAttributeDefsList
@@ -16403,6 +16710,8 @@ components:
           minimum: 0
         quote:
           $ref: '#/components/schemas/MyQuote'
+        payment:
+          $ref: '#/components/schemas/MyQuotePaymentState'
         createdAt:
           type: string
           format: date-time
@@ -16445,6 +16754,443 @@ components:
       required:
       - reference
       - quantity
+      additionalProperties: false
+    QuotePaymentMethodKind:
+      type: string
+      enum:
+      - mobile_money
+      - bank_transfer
+      description: '`mobile_money` : en ligne via CinetPay (Orange, MTN, Moov, Wave) ; `bank_transfer` : virement confirmé par l''équipe.'
+    QuotePaymentStatus:
+      type: string
+      enum:
+      - pending
+      - awaiting_confirmation
+      - succeeded
+      - failed
+      - cancelled
+      description: '`pending` : paiement Mobile Money ouvert chez le prestataire ; `awaiting_confirmation` : virement déclaré par le client,
+        à confirmer par l''équipe ; `succeeded` : encaissé ; `failed` : refusé par le prestataire ou virement non reçu ; `cancelled` : abandonné
+        ou expiré.'
+    StartQuotePaymentInput:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/QuotePaymentMethodKind'
+      required:
+      - method
+      additionalProperties: false
+    MyQuotePayment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        method:
+          $ref: '#/components/schemas/QuotePaymentMethodKind'
+        status:
+          $ref: '#/components/schemas/QuotePaymentStatus'
+        amount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: En francs CFA (XOF).
+        createdAt:
+          type: string
+          format: date-time
+        settledAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - method
+      - status
+      - amount
+      - createdAt
+      - settledAt
+      additionalProperties: false
+    QuotePaymentStarted:
+      type: object
+      properties:
+        payment:
+          $ref: '#/components/schemas/MyQuotePayment'
+        redirectUrl:
+          type:
+          - string
+          - 'null'
+          format: uri
+          description: Page de paiement du prestataire (Mobile Money) ; null pour un virement.
+      required:
+      - payment
+      - redirectUrl
+      additionalProperties: false
+    QuotePaymentOption:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/QuotePaymentMethodKind'
+        available:
+          type: boolean
+        unavailableReason:
+          type:
+          - string
+          - 'null'
+          enum:
+          - over_limit
+          - under_limit
+          - not_configured
+          - null
+          description: '`over_limit` / `under_limit` : montant hors des limites du prestataire (100 à 2 500 000 F CFA pour CinetPay) ;
+            `not_configured` : moyen non encore activé par l''entreprise.'
+      required:
+      - method
+      - available
+      - unavailableReason
+      additionalProperties: false
+    BankTransferInstructions:
+      type: object
+      properties:
+        bankName:
+          type: string
+        accountHolder:
+          type: string
+        iban:
+          type: string
+        bic:
+          type: string
+        accountNumber:
+          type: string
+          description: RIB (numéro de compte local).
+        reference:
+          type: string
+          description: Référence à indiquer sur le virement (numéro du devis).
+        instructions:
+          type: string
+      required:
+      - bankName
+      - accountHolder
+      - iban
+      - bic
+      - accountNumber
+      - reference
+      - instructions
+      additionalProperties: false
+    MyQuotePaymentState:
+      type: object
+      description: Ce que le client doit payer pour ce devis, et comment. Absent tant que le devis n'autorise aucun moyen de paiement.
+      properties:
+        dueKind:
+          type: string
+          enum:
+          - deposit
+          - total
+        amountDue:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Montant demandé (acompte ou total du devis).
+        paid:
+          type: integer
+          format: int64
+          minimum: 0
+        remaining:
+          type: integer
+          format: int64
+          minimum: 0
+        status:
+          type: string
+          enum:
+          - due
+          - processing
+          - paid
+          description: '`processing` : un paiement attend le prestataire ou la confirmation de l''équipe.'
+        expired:
+          type: boolean
+          description: Le devis a dépassé sa date de validité ; il ne se paie plus en ligne.
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotePaymentOption'
+        bankTransfer:
+          anyOf:
+          - $ref: '#/components/schemas/BankTransferInstructions'
+          - type: 'null'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyQuotePayment'
+      required:
+      - dueKind
+      - amountDue
+      - paid
+      - remaining
+      - status
+      - expired
+      - options
+      - bankTransfer
+      - payments
+      additionalProperties: false
+    FinancePaymentSettings:
+      type: object
+      properties:
+        mobileMoneyEnabled:
+          type: boolean
+        providerConfigured:
+          type: boolean
+          description: Les clés CinetPay sont présentes côté serveur (lecture seule).
+        providerSandbox:
+          type: boolean
+          description: Clés de TEST (sk_test_) ; aucun argent réel ne circule.
+        bankName:
+          type: string
+        accountHolder:
+          type: string
+        iban:
+          type: string
+        bic:
+          type: string
+        accountNumber:
+          type: string
+        bankInstructions:
+          type: string
+        depositCategoryId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Catégorie de recette des ACOMPTES (compte d'avances clients, au choix du comptable).
+        totalCategoryId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Catégorie de recette des paiements du TOTAL.
+        mobileMoneyAccountId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Compte de trésorerie qui reçoit les paiements CinetPay.
+        bankTransferAccountId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Compte bancaire qui reçoit les virements.
+        journalId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        accountingReady:
+          type: boolean
+          description: Catégories, comptes et journal renseignés ; sinon les paiements sont encaissés sans écriture.
+        updatedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - mobileMoneyEnabled
+      - providerConfigured
+      - providerSandbox
+      - bankName
+      - accountHolder
+      - iban
+      - bic
+      - accountNumber
+      - bankInstructions
+      - depositCategoryId
+      - totalCategoryId
+      - mobileMoneyAccountId
+      - bankTransferAccountId
+      - journalId
+      - accountingReady
+      - updatedAt
+      additionalProperties: false
+    FinancePaymentSettingsInput:
+      type: object
+      properties:
+        mobileMoneyEnabled:
+          type: boolean
+        bankName:
+          type: string
+          maxLength: 120
+        accountHolder:
+          type: string
+          maxLength: 120
+        iban:
+          type: string
+          maxLength: 40
+        bic:
+          type: string
+          maxLength: 11
+        accountNumber:
+          type: string
+          maxLength: 40
+        bankInstructions:
+          type: string
+          maxLength: 1000
+        depositCategoryId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        totalCategoryId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        mobileMoneyAccountId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        bankTransferAccountId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        journalId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - mobileMoneyEnabled
+      - bankName
+      - accountHolder
+      - iban
+      - bic
+      - accountNumber
+      - bankInstructions
+      additionalProperties: false
+    QuotePaymentAdmin:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        quoteNumber:
+          type: string
+        dueKind:
+          type: string
+          enum:
+          - deposit
+          - total
+        method:
+          $ref: '#/components/schemas/QuotePaymentMethodKind'
+        status:
+          $ref: '#/components/schemas/QuotePaymentStatus'
+        amount:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        customerEmail:
+          type: string
+        customerName:
+          type: string
+        provider:
+          type:
+          - string
+          - 'null'
+        providerTransactionId:
+          type:
+          - string
+          - 'null'
+        payerPhone:
+          type:
+          - string
+          - 'null'
+        failureReason:
+          type:
+          - string
+          - 'null'
+        note:
+          type:
+          - string
+          - 'null'
+        operationId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Opération de recette créée en comptabilité ; null si les réglages comptables manquaient.
+        decidedBy:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        settledAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - requestId
+      - quoteNumber
+      - dueKind
+      - method
+      - status
+      - amount
+      - currency
+      - customerEmail
+      - customerName
+      - provider
+      - providerTransactionId
+      - payerPhone
+      - failureReason
+      - note
+      - operationId
+      - decidedBy
+      - createdAt
+      - settledAt
+      additionalProperties: false
+    QuotePaymentAdminPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotePaymentAdmin'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+      required:
+      - items
+      - page
+      additionalProperties: false
+    ConfirmQuotePaymentInput:
+      type: object
+      properties:
+        receivedOn:
+          type: string
+          format: date
+          description: Date de valeur du virement sur le relevé.
+        note:
+          type: string
+          maxLength: 500
+      required:
+      - receivedOn
+      additionalProperties: false
+    RejectQuotePaymentInput:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+      required:
+      - reason
       additionalProperties: false
     MyQuote:
       type: object
@@ -17177,6 +17923,18 @@ components:
         deliveryDelay:
           type: string
           maxLength: 255
+        paymentMethods:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotePaymentMethodKind'
+          uniqueItems: true
+          description: Moyens de paiement proposés au client pour CE devis ; vide = paiement en ligne non proposé.
+        amountDue:
+          type: string
+          enum:
+          - deposit
+          - total
+          description: Ce que le client paie en ligne ; `deposit` = l'acompte (le total s'il n'y a pas d'acompte).
         paymentTerms:
           type: string
           maxLength: 255
@@ -17275,6 +18033,18 @@ components:
         deliveryDelay:
           type: string
           maxLength: 255
+        paymentMethods:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotePaymentMethodKind'
+          uniqueItems: true
+          description: Moyens de paiement proposés au client pour CE devis ; vide = paiement en ligne non proposé.
+        amountDue:
+          type: string
+          enum:
+          - deposit
+          - total
+          description: Ce que le client paie en ligne ; `deposit` = l'acompte (le total s'il n'y a pas d'acompte).
         paymentTerms:
           type: string
           maxLength: 255

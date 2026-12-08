@@ -149,6 +149,8 @@ var Kinds = map[string]*Kind{
 		{Name: "annexes", Type: "imgs", Required: false},
 		{Name: "deliveryPlace", Type: "str", Required: false},
 		{Name: "deliveryDelay", Type: "str", Required: false},
+		{Name: "paymentMethods", Type: "strs", Required: false, Enum: []string{"mobile_money", "bank_transfer"}},
+		{Name: "amountDue", Type: "enum", Required: false, Enum: []string{"deposit", "total"}},
 		{Name: "paymentTerms", Type: "str", Required: false},
 		{Name: "intro", Type: "text", Required: false},
 		{Name: "internalNote", Type: "text", Required: false},

@@ -17,6 +17,7 @@ services:
       NOTIFICATION_ADDR: notification:9007
       REDIS_URL: redis://redis:6379/0 # limitation de débit partagée (obligatoire hors développement)
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      SITE_URL: ${SITE_URL:-http://localhost:5173} # page de retour après un paiement Mobile Money
       SEARCH_NETWORK_PEPPER: ${SEARCH_NETWORK_PEPPER:-}
       COOKIE_SECURE: "false" # développement en http ; la production exige Secure
     ports: ["127.0.0.1:8080:8080"]

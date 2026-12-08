@@ -226,6 +226,10 @@ func loadConfig() (server.Config, error) {
 			cfg.AllowedOrigins = append(cfg.AllowedOrigins, o)
 		}
 	}
+	cfg.SiteURL = strings.TrimRight(strings.TrimSpace(os.Getenv("SITE_URL")), "/")
+	if cfg.SiteURL == "" && len(cfg.AllowedOrigins) > 0 {
+		cfg.SiteURL = strings.TrimRight(cfg.AllowedOrigins[0], "/")
+	}
 	if d := strings.TrimPrefix(strings.TrimSpace(os.Getenv("COOKIE_DOMAIN")), "."); d != "" {
 		if strings.ContainsAny(d, "/:@ ") || !strings.Contains(d, ".") {
 			return cfg, fmt.Errorf("COOKIE_DOMAIN %q invalide : domaine seul, sans schéma ni port (ex. exemple.ci)", d)

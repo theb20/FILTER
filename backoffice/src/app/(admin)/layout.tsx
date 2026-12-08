@@ -89,6 +89,7 @@ const GROUPS: { title: string; items: { href: string; label: string; icon: strin
       { href: "/finance/approvals", label: "Approbations", icon: "approvals", perm: "finance:read" },
       { href: "/finance/reports/trial-balance", label: "Balance", icon: "scale", perm: "finance:read" },
       { href: "/finance/reports/ledger", label: "Grand livre", icon: "ledger", perm: "finance:read" },
+      { href: "/finance/payments", label: "Paiement des devis", icon: "wallet", perm: "payments:read" },
       { href: "/finance/settings", label: "Réglages", icon: "settings", perm: "finance:read" },
     ],
   },

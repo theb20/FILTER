@@ -42,13 +42,16 @@ var prototypes = map[string]func() proto.Message{
 	domain.EvOrderCancelled:  func() proto.Message { return &eventsv1.OrderCancelled{} },
 	domain.EvPaymentFailed:   func() proto.Message { return &eventsv1.PaymentFailed{} },
 	domain.EvRefundSucceeded: func() proto.Message { return &eventsv1.RefundSucceeded{} },
+
+	// Paiement d'un devis : publié par le service finance.
+	domain.EvQuotePaymentConfirmed: func() proto.Message { return &eventsv1.QuotePaymentConfirmed{} },
 }
 
 // Known dit si un sujet a un message associé. Sert aux tests de cohérence.
 func Known(subject string) bool { _, ok := prototypes[subject]; return ok }
 
 // derived liste les champs que Fields AJOUTE à ceux du message : ils n'existent dans aucun descripteur.
-var derived = []string{"device", "place", "validity_minutes", "at", "locale"}
+var derived = []string{"device", "place", "validity_minutes", "at", "locale", "amount_text", "remaining_text"}
 
 // FieldNames : méthode du décodeur, pour satisfaire application.FieldNamer.
 func (Decoder) FieldNames(subject string) []string { return FieldNames(subject) }
@@ -117,6 +120,20 @@ func (Decoder) Fields(subject string, payload []byte) (map[string]string, error)
 		if ts := expiry(m); ts != nil {
 			if min := int(time.Until(ts.AsTime()).Round(time.Minute).Minutes()); min > 0 {
 				out["validity_minutes"] = strconv.Itoa(min)
+			}
+		}
+	}
+	// Montants ENTIERS (unité de la devise, sans centimes : franc CFA) accompagnés d'un champ `currency` :
+	// rendus lisibles (« 45 000 F CFA »). Un reste à payer nul n'est pas rendu : la ligne disparaît de l'e-mail.
+	if cur := fds.ByName("currency"); cur != nil && cur.Kind() == protoreflect.StringKind {
+		c := m.ProtoReflect().Get(cur).String()
+		for name, target := range map[string]string{"amount": "amount_text", "remaining": "remaining_text"} {
+			fd := fds.ByName(protoreflect.Name(name))
+			if fd == nil || fd.IsList() || (fd.Kind() != protoreflect.Int64Kind && fd.Kind() != protoreflect.Int32Kind) {
+				continue
+			}
+			if v := m.ProtoReflect().Get(fd).Int(); v > 0 {
+				out[target] = wholeAmount(v, c)
 			}
 		}
 	}
@@ -190,4 +207,25 @@ func money(m protoreflect.Message) string {
 		return ""
 	}
 	return strings.TrimSpace(m.Get(amount).String() + " " + m.Get(currency).String())
+}
+
+// wholeAmount écrit un montant entier avec ses milliers séparés par une espace insécable, suivi de la devise
+// (« F CFA » pour XOF et XAF, le code ISO sinon).
+func wholeAmount(v int64, currency string) string {
+	digits := strconv.FormatInt(v, 10)
+	var b strings.Builder
+	for i, r := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			b.WriteString("\u00a0")
+		}
+		b.WriteRune(r)
+	}
+	switch strings.ToUpper(currency) {
+	case "XOF", "XAF":
+		currency = "F\u00a0CFA"
+	}
+	if currency == "" {
+		return b.String()
+	}
+	return b.String() + "\u00a0" + currency
 }

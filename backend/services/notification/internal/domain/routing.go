@@ -115,6 +115,10 @@ const (
 	EvQuoteSent      = "quote.sent.v1"
 	EvQuoteAccepted  = "quote.accepted.v1"
 
+	// Paiement d'un devis (service finance, flux PAYMENT) : Mobile Money confirmé par CinetPay ou virement
+	// constaté par l'équipe.
+	EvQuotePaymentConfirmed = "payment.quote_payment_confirmed.v1"
+
 	// ── support / content (services non construits) ──────────────────────────
 	EvContactReceived = "support.contact_received.v1"
 	EvReviewSubmitted = "content.review_submitted.v1"
@@ -271,6 +275,12 @@ var Rules = []Rule{
 		Event: EvQuoteAccepted, TemplateKey: "staff.quote_accepted",
 		To: ToStaffWithPermission, Permission: "quotes:convert", Mandatory: true, Status: Planned,
 		Why: "Le client a accepté : la conversion en commande doit suivre sans délai.",
+	},
+
+	{
+		Event: EvQuotePaymentConfirmed, TemplateKey: "quote.payment_confirmed",
+		To: ToEventField, Field: "email", Mandatory: true, VariantField: "method", Status: Live,
+		Why: "Le client a payé tout ou partie de son devis : il doit en avoir la preuve écrite, et savoir ce qu'il reste à régler.",
 	},
 
 	// ── Support et modération ────────────────────────────────────────────────

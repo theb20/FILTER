@@ -968,6 +968,139 @@ message GetCashForecastResponse {
   repeated string assumptions = 13;
 }
 
+// ── paiement des devis (Mobile Money CinetPay, virement) ──
+// Le montant n'est jamais fourni par le navigateur : le gateway lit le devis ENVOYÉ et transmet le montant demandé
+// (acompte ou total) ; le service retranche ce qui est déjà payé, sous verrou, et refuse tout dépassement.
+
+message PaymentSettings {
+  bool mobile_money_enabled = 1;
+  bool provider_configured = 2; // clés du prestataire présentes (variables d'environnement)
+  bool provider_sandbox = 3;    // clés de test
+  string bank_name = 4;
+  string account_holder = 5;
+  string iban = 6;
+  string bic = 7;
+  string account_number = 8;
+  string bank_instructions = 9;
+  optional string deposit_category_id = 10;
+  optional string total_category_id = 11;
+  optional string mobile_money_account_id = 12;
+  optional string bank_transfer_account_id = 13;
+  optional string journal_id = 14;
+  bool accounting_ready = 15;
+  google.protobuf.Timestamp updated_at = 16;
+}
+
+message GetPaymentSettingsRequest {}
+
+message GetPaymentSettingsResponse {
+  PaymentSettings settings = 1;
+}
+
+message PutPaymentSettingsRequest {
+  PaymentSettings settings = 1; // provider_*, accounting_ready, updated_at : ignorés
+}
+
+message PutPaymentSettingsResponse {
+  PaymentSettings settings = 1;
+}
+
+message QuotePayment {
+  string id = 1;
+  string request_id = 2;
+  string quote_number = 3;
+  string due_kind = 4; // deposit | total
+  string method = 5;   // mobile_money | bank_transfer
+  string status = 6;   // pending | awaiting_confirmation | succeeded | failed | cancelled
+  int64 amount = 7;
+  string currency = 8;
+  string customer_email = 9;
+  string customer_name = 10;
+  optional string provider = 11;
+  optional string provider_transaction_id = 12;
+  optional string payer_phone = 13;
+  optional string failure_reason = 14;
+  optional string note = 15;
+  optional string operation_id = 16;
+  optional string decided_by = 17;
+  google.protobuf.Timestamp created_at = 18;
+  google.protobuf.Timestamp settled_at = 19;
+}
+
+message StartQuotePaymentRequest {
+  string request_id = 1;
+  string quote_number = 2;
+  string due_kind = 3;   // deposit | total
+  int64 amount_due = 4;  // montant demandé par le devis (acompte ou total), avant déduction de ce qui est payé
+  string method = 5;
+  string customer_email = 6;
+  string customer_name = 7;
+  string customer_phone = 8;
+  string lang = 9;       // fr | en (page du prestataire)
+  string return_url = 10; // adresse de retour sur le site, sans paramètre (le service ajoute l'identifiant du paiement)
+}
+
+message StartQuotePaymentResponse {
+  QuotePayment payment = 1;
+  optional string redirect_url = 2;
+}
+
+// Somme encaissée et paiements d'une ou plusieurs demandes (état affiché au client).
+message ListQuotePaymentsRequest {
+  common.v1.PageRequest page = 1;
+  optional string request_id = 2;
+  optional string status = 3;
+  repeated string request_ids = 4; // plusieurs demandes d'un coup (suivi client) ; ignoré si request_id est fourni
+}
+
+message ListQuotePaymentsResponse {
+  repeated QuotePayment items = 1;
+  common.v1.PageResponse page = 2;
+}
+
+message CheckQuotePaymentRequest {
+  string id = 1;
+}
+
+message CheckQuotePaymentResponse {
+  QuotePayment payment = 1;
+}
+
+message ConfirmQuotePaymentRequest {
+  string id = 1;
+  string received_on = 2; // AAAA-MM-JJ
+  string note = 3;
+}
+
+message ConfirmQuotePaymentResponse {
+  QuotePayment payment = 1;
+}
+
+message RejectQuotePaymentRequest {
+  string id = 1;
+  string reason = 2;
+}
+
+message RejectQuotePaymentResponse {
+  QuotePayment payment = 1;
+}
+
+message RecordQuotePaymentAccountingRequest {
+  string id = 1;
+}
+
+message RecordQuotePaymentAccountingResponse {
+  QuotePayment payment = 1;
+}
+
+// Corps BRUT de la notification du prestataire ; vérifié par son adaptateur. Toujours acquitté (rien n'est révélé).
+message HandlePaymentNotificationRequest {
+  string provider = 1;
+  bytes body = 2;
+}
+
+message HandlePaymentNotificationResponse {}
+
 service FinanceAdminService {
   rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
   rpc PutSettings(PutSettingsRequest) returns (PutSettingsResponse);
@@ -1045,4 +1178,14 @@ service FinanceAdminService {
   rpc DeleteReconciliation(DeleteReconciliationRequest) returns (DeleteReconciliationResponse);
   rpc GetReconciliationSummary(GetReconciliationSummaryRequest) returns (GetReconciliationSummaryResponse);
   rpc GetCashForecast(GetCashForecastRequest) returns (GetCashForecastResponse);
+
+  rpc GetPaymentSettings(GetPaymentSettingsRequest) returns (GetPaymentSettingsResponse);
+  rpc PutPaymentSettings(PutPaymentSettingsRequest) returns (PutPaymentSettingsResponse);
+  rpc StartQuotePayment(StartQuotePaymentRequest) returns (StartQuotePaymentResponse);
+  rpc ListQuotePayments(ListQuotePaymentsRequest) returns (ListQuotePaymentsResponse);
+  rpc CheckQuotePayment(CheckQuotePaymentRequest) returns (CheckQuotePaymentResponse);
+  rpc ConfirmQuotePayment(ConfirmQuotePaymentRequest) returns (ConfirmQuotePaymentResponse);
+  rpc RejectQuotePayment(RejectQuotePaymentRequest) returns (RejectQuotePaymentResponse);
+  rpc RecordQuotePaymentAccounting(RecordQuotePaymentAccountingRequest) returns (RecordQuotePaymentAccountingResponse);
+  rpc HandlePaymentNotification(HandlePaymentNotificationRequest) returns (HandlePaymentNotificationResponse);
 }

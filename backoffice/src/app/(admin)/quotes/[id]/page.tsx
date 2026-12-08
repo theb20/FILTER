@@ -5,12 +5,14 @@ import { currentStaff } from "@/lib/staff";
 import { kindBySlug } from "@/lib/content-kinds";
 import type { Doc, DocPage } from "@/lib/content";
 import type { Product, ProductPage } from "@/lib/types";
-import type { QDraft, QLine } from "@/lib/quote-calc";
+import type { PayMethod, QDraft, QLine } from "@/lib/quote-calc";
 import { QUOTE_STATUS, QUOTE_TONE } from "@/lib/quotes";
 import { Badge, Card, Notice, PageHeader } from "@/components/ui/ui";
 import { ActionButton, ActionForm } from "@/components/ui/client";
 import { ContentFields } from "@/components/content-fields";
-import QuoteStudio from "@/components/quotes/quote-studio";
+import QuoteStudio, { type PayReadiness } from "@/components/quotes/quote-studio";
+import QuotePayments, { type AdminQuotePayment } from "@/components/quotes/quote-payments";
+import { amountToPay, computeTotals } from "@/lib/quote-calc";
 import { deleteQuote, updateQuote } from "../actions";
 
 type Item = { reference: string; quantity: number; name?: string; productId?: string };
@@ -27,12 +29,21 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
   const canWrite = can(me?.permissions ?? [], "quotes:write");
   const k = kindBySlug("quote-requests")!;
   const returnTo = `/quotes/${id}`;
-  const [d, resp, commerce, siteRes] = await Promise.all([
+  const perms = me?.permissions ?? [];
+  const canPayments = can(perms, "payments:read");
+  type PaySettings = { mobileMoneyEnabled: boolean; providerConfigured: boolean; bankName: string; accountHolder: string; iban: string; accountNumber: string };
+  const [d, resp, commerce, siteRes, paySettings, payPage] = await Promise.all([
     adminGet<Doc>(`/admin/quote-requests/${id}`, returnTo),
     adminGetOpt<Doc>(`/admin/quote-responses/${id}`, returnTo),
     adminGetOpt<{ vatRate?: number }>("/admin/commerce-settings", returnTo),
     gateway<Record<string, string>>("/site-settings", { method: "GET" }), // en-tête du devis : publique, aucun droit particulier requis
+    canPayments ? adminGetOpt<PaySettings>("/admin/finance/payment-settings", returnTo) : null,
+    canPayments ? adminGetOpt<{ items: AdminQuotePayment[] }>("/admin/finance/quote-payments", returnTo, { query: { requestId: id, pageSize: 100 } }) : null,
   ]);
+  const pay: PayReadiness = paySettings ? {
+    mobileMoney: paySettings.mobileMoneyEnabled, providerConfigured: paySettings.providerConfigured,
+    bank: !!(paySettings.accountHolder.trim() && (paySettings.iban.trim() || paySettings.accountNumber.trim())),
+  } : null;
   const site = siteRes.ok ? siteRes.data : {};
   const s = (str(d.status) in QUOTE_STATUS ? d.status : "new") as keyof typeof QUOTE_STATUS;
   const items = (Array.isArray(d.items) ? d.items : []) as Item[];
@@ -63,8 +74,12 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
     vatRate: Number(resp?.vatRate ?? commerce?.vatRate ?? 0), validUntil: dayOf(resp?.validUntil) || plusDays(30),
     deliveryPlace: str(resp?.deliveryPlace) || str(d.deliveryPlace), deliveryDelay: str(resp?.deliveryDelay) || str(d.deliveryDelay), paymentTerms: str(resp?.paymentTerms) || str(d.paymentTerms),
     intro: str(resp?.intro), internalNote: str(resp?.internalNote), followUpAt: dayOf(resp?.followUpAt),
+    paymentMethods: (Array.isArray(resp?.paymentMethods) ? resp.paymentMethods : []).filter((m: unknown): m is PayMethod => m === "mobile_money" || m === "bank_transfer"),
+    amountDue: resp?.amountDue === "deposit" || resp?.amountDue === "total" ? resp.amountDue : Number(resp?.acompte ?? 0) > 0 ? "deposit" : "total",
   };
   const sentAt = resp?.status === "sent" && typeof resp.sentAt === "string" ? resp.sentAt : null;
+  const totals = computeTotals(initial.lines, initial.discountPct, initial.shipping, initial.vatRate, initial.other, initial.acompte);
+  const payments = payPage?.items ?? [];
 
   const letter = str(site.letterhead).split("\n").map((x) => x.trim()).filter(Boolean);
   const company = {
@@ -83,8 +98,13 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         subtitle={`Reçue le ${new Date(d.createdAt).toLocaleString("fr-FR")}${str(d.reference) ? ` · Réf. client ${str(d.reference)}` : ""} · ${items.length} article${items.length > 1 ? "s" : ""} demandé${items.length > 1 ? "s" : ""}`}
         action={<Badge tone={QUOTE_TONE[s]}>{QUOTE_STATUS[s]}</Badge>} />
       {ok === "updated" && <Notice kind="ok">Modifications enregistrées.</Notice>}
-      <QuoteStudio requestId={id} company={company} canWrite={canWrite} initial={initial} sentAt={sentAt} history={history} suggested={suggested}
+      <QuoteStudio requestId={id} pay={pay} company={company} canWrite={canWrite} initial={initial} sentAt={sentAt} history={history} suggested={suggested}
         customer={{ name: str(d.name), email, company: str(d.company), phone: str(d.phone), attention: str(d.attention), jobTitle: str(d.jobTitle), address: str(d.address), subject: str(d.subject), reference: str(d.reference), message: str(d.message), createdAt: d.createdAt }} />
+      {payPage && (sentAt || payments.length > 0) && (
+        <Card title="Paiements du client" guide="quote-payments" description="Mobile Money se confirme tout seul ; un virement déclaré par le client attend votre confirmation, relevé bancaire à l'appui.">
+          <QuotePayments requestId={id} payments={payments} due={amountToPay(initial, totals.total)} canReconcile={can(perms, "payments:reconcile")} canAccount={can(perms, "finance:write")} />
+        </Card>
+      )}
       <div className="grid gap-5 md:grid-cols-2">
         <Card title="Suivi de la demande" guide="quote-process" description="Le statut est celui que le client voit. Il passe tout seul à « En cours » au premier brouillon et à « Devis envoyé » à l'envoi.">
           {canWrite ? <ActionForm action={updateQuote.bind(null, id)} submit="Enregistrer"><ContentFields fields={editable} value={d} refs={{}} /></ActionForm> : <p className="text-sm text-slate">Lecture seule.</p>}

@@ -102,6 +102,8 @@ func TestLiveEventsMatchWhatIdentityPublishes(t *testing.T) {
 		// Sécurité du compte : alerte « nouvel appareil » (nov. 2026) puis lot 1 des alertes de sécurité.
 		EvNewDeviceLogin: true, EvPasswordChanged: true, EvTwoFactorChanged: true,
 		EvSessionsRevoked: true, EvLoginSucceeded: true,
+		// Service finance (flux PAYMENT) : paiement d'un devis confirmé (déc. 2026).
+		EvQuotePaymentConfirmed: true,
 	}
 	live := LiveEvents()
 	if len(live) != len(published) {

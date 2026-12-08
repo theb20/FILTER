@@ -8,13 +8,32 @@ import (
 	"github.com/theb20/FILTER/backend/services/notification/internal/domain"
 )
 
+// contentMigrations rend, mises bout à bout, toutes les migrations qui posent du contenu de gabarit : la
+// migration initiale (00002) et celles qui ajoutent un e-mail par la suite.
+func contentMigrations(t *testing.T) []byte {
+	t.Helper()
+	entries, err := migrationsFS.ReadDir("migrations")
+	if err != nil {
+		t.Fatalf("migrations illisibles : %v", err)
+	}
+	var out []byte
+	for _, e := range entries {
+		b, err := migrationsFS.ReadFile("migrations/" + e.Name())
+		if err != nil {
+			t.Fatalf("migration %s illisible : %v", e.Name(), err)
+		}
+		if strings.Contains(string(b), "INSERT INTO templates") {
+			out = append(out, b...)
+			out = append(out, '\n')
+		}
+	}
+	return out
+}
+
 // seeded relit la migration de contenu et rend l'ensemble des couples (clé, langue) qu'elle pose.
 func seeded(t *testing.T) map[string]bool {
 	t.Helper()
-	b, err := migrationsFS.ReadFile("migrations/00002_seed_templates.sql")
-	if err != nil {
-		t.Fatalf("migration de contenu illisible : %v", err)
-	}
+	b := contentMigrations(t)
 	out := map[string]bool{}
 	for _, line := range strings.Split(string(b), "\n") {
 		line = strings.TrimSpace(line)
@@ -39,6 +58,7 @@ func TestEveryLiveRuleHasItsTemplateSeeded(t *testing.T) {
 		"enabled": {"true", "false"},
 		"reason":  {"changed", "reset"},
 		"scope":   {"others", "all"},
+		"method":  {"mobile_money", "bank_transfer"},
 	}
 	for _, r := range domain.Rules {
 		if r.Status != domain.Live {
@@ -67,10 +87,7 @@ func TestEveryLiveRuleHasItsTemplateSeeded(t *testing.T) {
 // La migration ne doit plus porter un seul marqueur de l'ancien puits d'envoi : « {validity} » y était
 // remplacé par du code Go, et n'aurait aucune valeur ici.
 func TestSeedCarriesNoLegacyPlaceholder(t *testing.T) {
-	b, err := migrationsFS.ReadFile("migrations/00002_seed_templates.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := contentMigrations(t)
 	for _, bad := range []string{"{validity}", "amount_micros"} {
 		if strings.Contains(string(b), bad) {
 			t.Errorf("marqueur hérité resté dans la migration de contenu : %s", bad)
@@ -82,10 +99,7 @@ func TestSeedCarriesNoLegacyPlaceholder(t *testing.T) {
 // l'événement n'affiche RIEN : l'e-mail part amputé, sans erreur. Ce test lit la migration et confronte chaque
 // nom cité au contrat de l'événement de la règle.
 func TestSeededFieldNamesExistInTheirEvent(t *testing.T) {
-	b, err := migrationsFS.ReadFile("migrations/00002_seed_templates.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := contentMigrations(t)
 	// Événement porteur de chaque clé de gabarit, variantes comprises.
 	event := map[string]string{}
 	for _, r := range domain.Rules {

@@ -6,12 +6,18 @@ import { ArrowDown, ArrowUp, Check, CircleAlert, Copy, ImagePlus, Info, Loader2,
 import { btnCls, btnGhostCls } from "@/components/ui/ui";
 import { ImagePicker, uploadImage } from "@/components/ui/image-upload";
 import QuoteSheet, { QuotePrintCopy, type SheetData } from "./quote-sheet";
-import { computeTotals, lineTotal, money, readiness, type QDraft, type QLine } from "@/lib/quote-calc";
+import { amountToPay, computeTotals, lineTotal, MOBILE_MONEY_MAX, MOBILE_MONEY_MIN, money, readiness, type PayMethod, type QDraft, type QLine } from "@/lib/quote-calc";
 import { saveQuoteDraft, sendQuote, type StudioResult } from "@/app/(admin)/quotes/actions";
 
 export type Customer = { name: string; email: string; company?: string; phone?: string; attention?: string; jobTitle?: string; address?: string; subject?: string; reference?: string; message?: string; createdAt: string };
 export type HistoryItem = { id: string; subject: string; status: string; createdAt: string };
-type Props = { requestId: string; canWrite: boolean; customer: Customer; company: SheetData["company"]; initial: QDraft; sentAt: string | null; history: HistoryItem[]; suggested: number };
+/** État des réglages « Paiement des devis » (Finance) ; null quand le droit de les lire manque. */
+export type PayReadiness = { mobileMoney: boolean; providerConfigured: boolean; bank: boolean } | null;
+type Props = { requestId: string; canWrite: boolean; customer: Customer; company: SheetData["company"]; initial: QDraft; sentAt: string | null; history: HistoryItem[]; suggested: number; pay: PayReadiness };
+const PAY_METHODS: [PayMethod, string, string][] = [
+  ["mobile_money", "Mobile Money", "Orange Money, MTN, Moov, Wave… payé en ligne via CinetPay, confirmé automatiquement."],
+  ["bank_transfer", "Virement bancaire", "Le client voit vos coordonnées bancaires ; l'équipe confirme la réception du virement."],
+];
 
 const cell = "w-full rounded-md border border-line bg-white px-2 py-1.5 text-sm text-night focus:border-link focus:outline-none focus:ring-2 focus:ring-link/20 disabled:bg-page disabled:text-slate";
 const lab = "block text-xs font-semibold uppercase tracking-wide text-slate";
@@ -20,7 +26,7 @@ type Tab = (typeof TABS)[number][0];
 const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(/\s/g, "").replace(",", ".")));
 const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" }) : "—");
 
-export default function QuoteStudio({ requestId, canWrite, customer, company, initial, sentAt: initialSent, history, suggested }: Props) {
+export default function QuoteStudio({ requestId, canWrite, customer, company, initial, sentAt: initialSent, history, suggested, pay }: Props) {
   const [d, setD] = useState<QDraft>(initial);
   const [tab, setTab] = useState<Tab>("lines");
   const [sentAt, setSentAt] = useState<string | null>(initialSent);
@@ -32,6 +38,17 @@ export default function QuoteStudio({ requestId, canWrite, customer, company, in
 
   const t = useMemo(() => computeTotals(d.lines, d.discountPct, d.shipping, d.vatRate, d.other, d.acompte), [d]);
   const ready = useMemo(() => readiness(d), [d]);
+  const due = amountToPay(d, t.total);
+  // Avertissements de paiement : ils n'empêchent jamais l'envoi, ils disent ce que le client verra.
+  const payWarnings: string[] = [];
+  if (d.paymentMethods.includes("mobile_money")) {
+    if (due > MOBILE_MONEY_MAX) payWarnings.push(`${money(due)} dépasse le plafond Mobile Money (${money(MOBILE_MONEY_MAX)} par transaction) : le client ne pourra payer que par virement.`);
+    else if (due > 0 && due < MOBILE_MONEY_MIN) payWarnings.push(`Montant inférieur au minimum Mobile Money (${money(MOBILE_MONEY_MIN)}).`);
+    if (pay && !pay.mobileMoney) payWarnings.push("Mobile Money est désactivé dans Finance → Paiement des devis : l'option ne sera pas proposée.");
+    else if (pay && !pay.providerConfigured) payWarnings.push("Les clés CinetPay ne sont pas configurées sur le serveur : l'option sera indisponible.");
+  }
+  if (d.paymentMethods.includes("bank_transfer") && pay && !pay.bank) payWarnings.push("Coordonnées bancaires non renseignées dans Finance → Paiement des devis : le virement ne sera pas proposé.");
+  if (d.paymentMethods.length && d.amountDue === "deposit" && !(d.acompte > 0 && d.acompte < t.total)) payWarnings.push("Aucun acompte valable n'est saisi : le client paiera le total.");
   const sheet: SheetData = useMemo(() => ({
     number: d.number, version: d.version, date: sentAt ?? new Date().toISOString(), validUntil: d.validUntil ? `${d.validUntil}T23:59:59Z` : undefined, subject: customer.subject, reference: customer.reference,
     company, correspondent: d.correspondent, customer: { company: customer.company, name: customer.name, address: customer.address, attention: customer.attention, jobTitle: customer.jobTitle, email: customer.email, phone: customer.phone },
@@ -168,6 +185,35 @@ export default function QuoteStudio({ requestId, canWrite, customer, company, in
               <label className={lab}>Délai de livraison<input className={`${cell} mt-1 normal-case`} disabled={ro} value={d.deliveryDelay} onChange={(e) => set("deliveryDelay", e.target.value)} /></label>
               <label className={lab}>Conditions de paiement<input className={`${cell} mt-1 normal-case`} disabled={ro} value={d.paymentTerms} onChange={(e) => set("paymentTerms", e.target.value)} /></label>
             </div>
+            <fieldset className="rounded-lg border border-line p-4" aria-describedby="pay-help">
+              <legend className="px-1 text-sm font-semibold text-night">Paiement depuis l'espace client</legend>
+              <p id="pay-help" className="text-xs text-slate">Le client règle le devis envoyé avec les moyens cochés ici. Aucun moyen coché : il ne peut pas payer en ligne.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <p className={lab}>Moyens autorisés</p>
+                  {PAY_METHODS.map(([m, label, help]) => (
+                    <label key={m} className="flex items-start gap-2 text-sm text-night">
+                      <input type="checkbox" className="mt-1" disabled={ro} checked={d.paymentMethods.includes(m)}
+                        onChange={(e) => set("paymentMethods", e.target.checked ? [...d.paymentMethods.filter((x) => x !== m), m] : d.paymentMethods.filter((x) => x !== m))} />
+                      <span><span className="font-medium">{label}</span><span className="block text-xs text-slate">{help}</span></span>
+                    </label>
+                  ))}
+                </div>
+                <div className="space-y-2">
+                  <p className={lab}>Montant à payer</p>
+                  <label className="flex items-start gap-2 text-sm text-night"><input type="radio" name="amountDue" className="mt-1" disabled={ro} checked={d.amountDue === "deposit"} onChange={() => set("amountDue", "deposit")} />
+                    <span><span className="font-medium">L'acompte</span><span className="block text-xs text-slate">{d.acompte > 0 ? money(d.acompte) : "Saisissez un acompte ci-dessus"} ; le solde se règle ensuite.</span></span></label>
+                  <label className="flex items-start gap-2 text-sm text-night"><input type="radio" name="amountDue" className="mt-1" disabled={ro} checked={d.amountDue === "total"} onChange={() => set("amountDue", "total")} />
+                    <span><span className="font-medium">Le total</span><span className="block text-xs text-slate">{money(t.total)} TTC</span></span></label>
+                  {d.paymentMethods.length > 0 && <p className="text-sm text-night">Le client paiera <strong className="tabular-nums">{money(due)}</strong>.</p>}
+                </div>
+              </div>
+              {payWarnings.length > 0 && (
+                <ul className="mt-3 space-y-1.5 border-t border-line pt-3 text-xs text-[#7a5a00]">
+                  {payWarnings.map((x) => <li key={x} className="flex gap-2"><CircleAlert size={14} className="mt-0.5 shrink-0" aria-hidden /> {x}</li>)}
+                </ul>
+              )}
+            </fieldset>
             <label className={lab}>Message d'accompagnement (visible du client)<textarea rows={6} className={`${cell} mt-1 normal-case`} disabled={ro} value={d.intro} onChange={(e) => set("intro", e.target.value)} placeholder="Bonjour, suite à votre demande, veuillez trouver notre meilleure offre…" /></label>
             <label className={lab}>Note interne sur ce devis (jamais visible du client)<textarea rows={4} className={`${cell} mt-1 normal-case`} disabled={ro} value={d.internalNote} onChange={(e) => set("internalNote", e.target.value)} placeholder="Marge visée, négociation, points d'attention…" /></label>
           </section>

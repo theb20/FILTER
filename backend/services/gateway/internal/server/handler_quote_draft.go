@@ -154,6 +154,7 @@ func (h *handler) ListMyQuoteRequests(ctx context.Context) (api.ListMyQuoteReque
 		return nil, apperr.PermissionDenied("EMAIL_NOT_VERIFIED", "confirmez votre adresse e-mail pour suivre vos demandes")
 	}
 	out := &api.MyQuoteRequestList{Items: []api.MyQuoteRequest{}}
+	terms, open := map[string]*quoteTerms{}, map[string]bool{}
 	for p := int32(1); p < 20; p++ {
 		res, err := c.ListDocuments(ctx, &pb.ListDocumentsRequest{Kind: "quote_request", Page: &commonv1.PageRequest{Page: p, PageSize: 100}, Where: map[string]string{"email": strings.ToLower(u.GetUser().GetEmail())}})
 		if err != nil {
@@ -179,6 +180,9 @@ func (h *handler) ListMyQuoteRequests(ctx context.Context) (api.ListMyQuoteReque
 				if r, err := c.GetDocument(ctx, &pb.GetDocumentRequest{Kind: "quote_response", IdOrKey: d.GetId()}); err == nil {
 					if q := publicQuote(r.GetDocument()); q != nil {
 						it.Quote = api.NewOptMyQuote(*q)
+						if t := termsOf(r.GetDocument().GetData().AsMap()); len(t.methods) > 0 {
+							terms[d.GetId()], open[d.GetId()] = t, st == "quoted"
+						}
 					}
 				}
 			}
@@ -188,6 +192,7 @@ func (h *handler) ListMyQuoteRequests(ctx context.Context) (api.ListMyQuoteReque
 			break
 		}
 	}
+	h.attachPayments(ctx, out, terms, open)
 	return out, nil
 }
 

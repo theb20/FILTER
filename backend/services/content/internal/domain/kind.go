@@ -6,6 +6,7 @@ import (
 	"net/mail"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -214,6 +215,12 @@ func (f Field) check(v any) (any, error) {
 				}
 			} else if len(s) > 80 {
 				return nil, bad(f.Name, "80 caractères au maximum par élément")
+			}
+			if len(f.Enum) > 0 && !slices.Contains(f.Enum, s) {
+				return nil, bad(f.Name, "valeur inconnue : "+s)
+			}
+			if slices.Contains(out, any(s)) {
+				continue // une valeur n'apparaît qu'une fois
 			}
 			out = append(out, s)
 		}

@@ -103,3 +103,29 @@ func TestUnreadablePayloadIsAnError(t *testing.T) {
 		t.Error("une enveloppe illisible devrait remonter une erreur")
 	}
 }
+
+// Paiement d'un devis : montants entiers mis en forme, reste à payer omis quand il est nul.
+func TestQuotePaymentAmountsAreReadable(t *testing.T) {
+	for _, c := range []struct {
+		remaining int64
+		want      string
+	}{{55000, "55 000 F CFA"}, {0, ""}} {
+		raw := envelope(t, domain.EvQuotePaymentConfirmed, &eventsv1.QuotePaymentConfirmed{
+			PaymentId: "p-1", QuoteNumber: "DEV-2026-0001", Email: "client@example.test",
+			Amount: 1234567, Currency: "XOF", Method: "mobile_money", Remaining: c.remaining,
+		})
+		f, err := Decoder{}.Fields(domain.EvQuotePaymentConfirmed, raw)
+		if err != nil {
+			t.Fatalf("Fields : %v", err)
+		}
+		if got := f["amount_text"]; got != "1 234 567 F CFA" {
+			t.Errorf("amount_text = %q", got)
+		}
+		if got := f["remaining_text"]; got != c.want {
+			t.Errorf("reste %d : remaining_text = %q, attendu %q", c.remaining, got, c.want)
+		}
+		if f["method"] != "mobile_money" {
+			t.Errorf("method = %q", f["method"])
+		}
+	}
+}

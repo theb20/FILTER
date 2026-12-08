@@ -19,6 +19,7 @@ const Home = lazy(() => import("./assets/pages/home.jsx"));
 const Profil = lazy(() => import("./assets/pages/profil.jsx"));
 const SecureAccount = lazy(() => import("./assets/pages/secureAccount.jsx"));
 const Quote = lazy(() => import("./assets/pages/quote.jsx"));
+const PaymentReturn = lazy(() => import("./assets/pages/paymentReturn.jsx"));
 const Privacy = lazy(() => import("./assets/pages/privacy.jsx"));
 const OAuthCallback = lazy(() => import("./assets/pages/oauthCallback.jsx"));
 const WebResult = lazy(() => import("./assets/pages/webResult.jsx"));
@@ -79,6 +80,7 @@ function App() {
               <Route path="/profil" element={<Profil />} />
               <Route path="/secure-account" element={<SecureAccount />} />
               <Route path="/quote" element={<Quote />} />
+              <Route path="/paiement/retour" element={<PaymentReturn />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/blog" element={<Blog />} />
               <Route path="/blog/:slug" element={<BlogPost />} />

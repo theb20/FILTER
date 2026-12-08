@@ -92,6 +92,7 @@ export const quoteDetailTour: GuideTour = {
   steps: [
     header("L'objet de la demande et son statut actuel.", "La demande"),
     { id: "studio", target: "quote-studio", placement: "top", title: "Le studio de devis", text: "Chiffrez chaque ligne (prix, remise, délai, notes), réglez les conditions, relisez l'aperçu tel que le client le verra, puis envoyez. Les prix fixes du catalogue sont repris automatiquement ; les notes internes ne sont jamais visibles du client." },
+    { id: "payments", target: "quote-payments", placement: "top", title: "Paiements du client", text: "Les moyens de paiement et le montant (acompte ou total) se choisissent dans l'onglet « Conditions & message ». Ici : Mobile Money se confirme tout seul ; un virement déclaré par le client attend votre confirmation, relevé à l'appui. Chaque paiement confirmé prévient le client par e-mail et s'inscrit en comptabilité." },
     { id: "process", target: "quote-process", placement: "top", title: "Suivi de la demande", text: "Le statut est celui que le client voit. Il passe tout seul à « En cours » au premier brouillon et à « Devis envoyé » à l'envoi. La demande du client n'est jamais modifiée." },
     danger("La suppression est définitive et demande une confirmation."),
     help,

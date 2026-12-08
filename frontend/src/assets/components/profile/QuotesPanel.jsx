@@ -5,6 +5,7 @@ import { useI18n } from "../../i18n/i18nContext.js";
 import { useNotify } from "../../configurations/notificationContext.js";
 import { useAuth } from "../../store/authStore.js";
 import QuoteDocument from "../QuoteDocument.jsx";
+import QuotePayBlock from "./QuotePayBlock.jsx";
 import OrderTracker from "../tracker/OrderTracker.jsx";
 import { Box, Clipboard, House, Truck } from "../tracker/Illustrations.jsx";
 import { btnDark, btnPrimary, card, cardTitle, fmtDate } from "./ui.js";
@@ -17,11 +18,12 @@ export function useQuoteDraft() {
   return [draft, setDraft];
 }
 
-/** Demandes de devis : undefined = chargement, "unverified" = e-mail non confirmé. */
-export function useQuoteRequests() {
+/** Demandes de devis : undefined = chargement, "unverified" = e-mail non confirmé. Changer `version` relit la liste
+ * (après un paiement), sans repasser par l'état « chargement ». */
+export function useQuoteRequests(version = 0) {
   const call = useAuth((s) => s.call);
   const [requests, setRequests] = useState(undefined);
-  useEffect(() => { call("/me/quote-requests").then((r) => setRequests(r.ok ? (r.data?.items ?? []) : r.status === 403 ? "unverified" : [])); }, [call]);
+  useEffect(() => { call("/me/quote-requests").then((r) => setRequests(r.ok ? (r.data?.items ?? []) : r.status === 403 ? "unverified" : [])); }, [call, version]);
   return requests;
 }
 
@@ -31,7 +33,8 @@ export default function QuotesPanel({ user, fullName }) {
   const notify = useNotify();
   const call = useAuth((s) => s.call);
   const [draft, setDraft] = useQuoteDraft();
-  const requests = useQuoteRequests();
+  const [version, setVersion] = useState(0);
+  const requests = useQuoteRequests(version);
   const [openQuote, setOpenQuote] = useState(null);
   const steps = [
     { key: "new", label: t("profile.track.new"), Icon: Clipboard },
@@ -100,6 +103,7 @@ export default function QuotesPanel({ user, fullName }) {
                       </div>
                     </div>
                     {openQuote === q.id && <div className="mt-4"><QuoteDocument quote={q.quote} request={q} customer={fullName || user?.email || ""} /></div>}
+                    {q.payment && <QuotePayBlock requestId={q.id} quoteNumber={q.quote.number || ""} state={q.payment} onChanged={() => setVersion((v) => v + 1)} />}
                   </div>
                 )}
               </li>

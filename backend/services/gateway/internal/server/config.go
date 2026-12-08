@@ -18,7 +18,9 @@ type Config struct {
 
 	UploadDir     string // images téléversées (devis, logo, cachet) ; à remplacer par un stockage objet en production
 	DefaultLocale string
-	MaxBodyBytes  int64
+	// SiteURL : adresse PUBLIQUE du site (retour du client après un paiement Mobile Money). Vide = première origine autorisée.
+	SiteURL      string
+	MaxBodyBytes int64
 
 	AnonPerMinute     int // 120 / min / IP
 	UserPerMinute     int // 600 / min / utilisateur

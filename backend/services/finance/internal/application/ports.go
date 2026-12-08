@@ -142,6 +142,17 @@ type Store interface {
 
 	GeneralLedger(ctx context.Context, accountID string, from, to *time.Time, limit, offset int) (*Ledger, error)
 	TrialBalance(ctx context.Context, from, to time.Time) ([]TrialRow, error)
+
+	// ── paiement des devis ──
+	GetPaymentSettings(ctx context.Context) (*domain.PaymentSettings, error)
+	PutPaymentSettings(ctx context.Context, p *domain.PaymentSettings, by string) error
+	LockQuotePayments(ctx context.Context, requestID string) error // verrou transactionnel par demande
+	CreateQuotePayment(ctx context.Context, p *domain.QuotePayment) error
+	UpdateQuotePayment(ctx context.Context, p *domain.QuotePayment) error
+	QuotePaymentByID(ctx context.Context, id string, forUpdate bool) (*domain.QuotePayment, error)
+	QuotePaymentByMerchantTx(ctx context.Context, merchantTxID string) (*domain.QuotePayment, error)
+	QuotePayments(ctx context.Context, f PaymentFilter, limit, offset int) ([]*domain.QuotePayment, error)
+	CountQuotePayments(ctx context.Context, f PaymentFilter) (int, error)
 }
 
 type AccountFilter struct {

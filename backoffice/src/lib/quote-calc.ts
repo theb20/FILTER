@@ -8,7 +8,18 @@ export type QDraft = {
   lines: QLine[]; discountPct: number; shipping: number; other: number; acompte: number; vatRate: number; validUntil: string; // yyyy-mm-dd
   deliveryPlace: string; deliveryDelay: string; paymentTerms: string; intro: string; internalNote: string; followUpAt: string;
   annexes: { url: string; caption?: string }[];
+  /** Paiement en ligne : moyens proposés au client (aucun = pas de paiement depuis l'espace client) et montant attendu. */
+  paymentMethods: PayMethod[]; amountDue: "deposit" | "total";
 };
+export type PayMethod = "mobile_money" | "bank_transfer";
+/** Plafond par transaction de l'agrégateur Mobile Money (CinetPay) : au-delà, seul le virement reste possible. */
+export const MOBILE_MONEY_MIN = 100;
+export const MOBILE_MONEY_MAX = 2_500_000;
+
+/** Montant que le client règle en ligne : l'acompte s'il est demandé et inférieur au total, sinon le total. Même règle que le gateway. */
+export function amountToPay(d: Pick<QDraft, "amountDue" | "acompte">, total: number): number {
+  return d.amountDue === "deposit" && d.acompte > 0 && d.acompte < total ? d.acompte : total;
+}
 export type QTotals = { subtotal: number; discountAmount: number; taxable: number; vatAmount: number; total: number; remaining: number; priced: number; missing: number };
 
 const hasPrice = (l: QLine) => typeof l.unitPrice === "number" && Number.isFinite(l.unitPrice);
@@ -49,6 +60,7 @@ export function readiness(d: QDraft): QReadiness {
   if (!d.intro.trim()) advice.push("Aucun message d'accompagnement : le client recevra le devis sans un mot d'introduction");
   if (!d.paymentTerms.trim()) advice.push("Conditions de paiement non précisées");
   if (!d.deliveryDelay.trim()) advice.push("Délai de livraison non précisé");
+  if (!d.paymentMethods?.length) advice.push("Aucun moyen de paiement proposé : le client ne pourra pas payer depuis son espace");
   return { blocking, advice };
 }
 

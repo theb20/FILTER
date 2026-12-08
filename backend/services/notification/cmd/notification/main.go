@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -214,6 +215,49 @@ func run(log *slog.Logger) error {
 		}
 		stops = append(stops, s)
 		log.Info("abonnement actif", "subject", subj, "durable", durable)
+	}
+
+	// FLUX SECONDAIRES : un flux par service producteur (PAYMENT : paiement des devis, service finance). Chacun est
+	// créé par son producteur et peut apparaître APRÈS le démarrage de ce service : on s'y rattache en tâche de fond,
+	// sans jamais bloquer les e-mails déjà en service. Seuls les sujets que le flux porte sont écoutés.
+	var extraMu sync.Mutex
+	for _, name := range strings.Split(getenv("NATS_EXTRA_STREAMS", "PAYMENT"), ",") {
+		if name = strings.TrimSpace(name); name == "" || name == stream {
+			continue
+		}
+		go func(name string) {
+			var xb *natsbus.Bus
+			for {
+				var err error
+				if xb, err = natsbus.Attach(mctx, natsURL, name); err == nil {
+					break
+				}
+				select {
+				case <-mctx.Done():
+					return
+				case <-time.After(5 * time.Second):
+				}
+			}
+			for _, subj := range subjects {
+				subj = strings.TrimSpace(subj)
+				if subj == "" {
+					continue
+				}
+				durable := "notification_" + strings.NewReplacer(".", "_", ">", "all", "*", "any").Replace(subj)
+				s, err := xb.Subscribe(ctx, durable, subj, func(ctx context.Context, subject string, b []byte) error {
+					return engine.Handle(ctx, subject, b)
+				})
+				if err != nil {
+					continue // sujet porté par un autre flux
+				}
+				extraMu.Lock()
+				stops = append(stops, s)
+				extraMu.Unlock()
+				log.Info("abonnement actif", "subject", subj, "stream", name, "durable", durable)
+			}
+			<-mctx.Done()
+			xb.Close()
+		}(name)
 	}
 
 	// ENTRÉE HTTP : les notifications du fournisseur d'envoi (rebonds, plaintes) et les sondes de vie.

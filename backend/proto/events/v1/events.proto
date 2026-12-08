@@ -110,6 +110,24 @@ message PaymentSucceeded {
   string source = 6;
 }
 
+// Sujet : `payment.quote_payment_confirmed.v1` (service finance). Paiement d'un devis ENCAISSÉ : Mobile Money confirmé par
+// le prestataire (statut relu chez lui) ou virement confirmé par l'équipe. Déclenche l'e-mail de confirmation au client.
+// Montants en francs CFA ; `remaining` = ce qui reste à payer sur le montant demandé après ce paiement.
+message QuotePaymentConfirmed {
+  string payment_id = 1;
+  string request_id = 2;
+  string quote_number = 3;
+  string email = 4;
+  string name = 5;
+  string locale = 6;
+  int64 amount = 7;
+  string currency = 8;
+  string method = 9;   // mobile_money | bank_transfer
+  string due_kind = 10; // deposit | total
+  int64 remaining = 11;
+  google.protobuf.Timestamp at = 12;
+}
+
 message PaymentFailed {
   string payment_id = 1;
   string order_id = 2;
