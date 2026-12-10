@@ -33,6 +33,7 @@ import (
 	"github.com/theb20/FILTER/backend/services/identity/internal/adapters/auditsink"
 	"github.com/theb20/FILTER/backend/services/identity/internal/adapters/breach"
 	"github.com/theb20/FILTER/backend/services/identity/internal/adapters/devmail"
+	"github.com/theb20/FILTER/backend/services/identity/internal/adapters/geoip"
 	"github.com/theb20/FILTER/backend/services/identity/internal/adapters/grpcserver"
 	"github.com/theb20/FILTER/backend/services/identity/internal/adapters/memory"
 	"github.com/theb20/FILTER/backend/services/identity/internal/adapters/postgres"
@@ -76,7 +77,7 @@ func build(ctx context.Context, log *slog.Logger, serve bool) (*application.Serv
 	}
 	svc := application.Service{
 		Hasher: domain.Hasher{P: domain.DefaultArgon2id()}, Breach: breachChecker, Secrets: box,
-		Keys: keys, OAuthCfg: oauthConfig(),
+		Keys: keys, OAuthCfg: oauthConfig(), Log: log,
 	}
 	cleanup := func() {}
 	switch mode {
@@ -91,7 +92,8 @@ func build(ctx context.Context, log *slog.Logger, serve bool) (*application.Serv
 		st, ev := memory.New(), &events.Memory{}
 		st.Events = ev
 		svc.Users, svc.Sessions, svc.Tokens, svc.Failures, svc.UoW, svc.Events, svc.OAuth = st, st, st, st, st, ev, st
-		svc.Staff, svc.StaffSessions, svc.Challenges, svc.StaffAdmin, svc.Audit, svc.Customers, svc.SettingsStore = st, st.StaffSessions(), st, st, st, st, st
+		svc.Staff, svc.StaffSessions, svc.Challenges, svc.StaffAdmin, svc.Audit, svc.Customers, svc.SettingsStore, svc.Preferences, svc.Consents = st, st.StaffSessions(), st, st, st, st, st, st, st
+		svc.Security = st
 		svc.Settings = &application.DBSettings{Repo: st, Base: domain.DefaultSettings(), TTL: 30 * time.Second}
 	case "postgres":
 		url := os.Getenv("DATABASE_URL")
@@ -109,7 +111,8 @@ func build(ctx context.Context, log *slog.Logger, serve bool) (*application.Serv
 		}
 		cleanup = st.Close
 		svc.Users, svc.Sessions, svc.Tokens, svc.Failures, svc.UoW, svc.Events, svc.OAuth = st, st, st, st, st, &outbox.Publisher{}, st
-		svc.Staff, svc.StaffSessions, svc.Challenges, svc.StaffAdmin, svc.Audit, svc.Customers, svc.SettingsStore = st, st.StaffSessions(), st, st, st, st, st
+		svc.Staff, svc.StaffSessions, svc.Challenges, svc.StaffAdmin, svc.Audit, svc.Customers, svc.SettingsStore, svc.Preferences, svc.Consents = st, st.StaffSessions(), st, st, st, st, st, st, st
+		svc.Security = st
 		svc.Settings = &application.DBSettings{Repo: st, Base: domain.DefaultSettings(), TTL: 30 * time.Second}
 		if serve {
 			natsURL := os.Getenv("NATS_URL")
@@ -155,10 +158,23 @@ func build(ctx context.Context, log *slog.Logger, serve bool) (*application.Serv
 				cleanup = func() { stopMail(); prev() }
 				log.Warn("boîte d'envoi de développement active", "file", path)
 			}
+			// L'ENVOI DES E-MAILS N'EST PLUS ICI. Il appartient au service notification, qui lit les mêmes
+			// événements depuis NATS et décide d'après sa table des règles. Identity PUBLIE, il n'envoie pas :
+			// deux services abonnés à « identity.> » enverraient deux fois le même message.
 			log.Info("PostgreSQL et NATS prêts (outbox active)")
 		}
 	default:
 		return nil, nil, fmt.Errorf("STORE=%q inconnu (postgres, memory)", mode)
+	}
+	// Géolocalisation APPROXIMATIVE des connexions : base locale DB-IP (facultative ; sans elle, aucune position).
+	if path := os.Getenv("GEOIP_CITY_FILE"); path != "" {
+		if loc, err := geoip.Open(path); err != nil {
+			log.Warn("base de géolocalisation illisible : positions des connexions désactivées", "err", err)
+		} else {
+			svc.Geo = loc
+			prev := cleanup
+			cleanup = func() { prev(); _ = loc.Close() }
+		}
 	}
 	return application.New(svc), cleanup, nil
 }

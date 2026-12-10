@@ -6,23 +6,67 @@
 @font-face { font-family: "Roboto"; font-weight: 600; font-style: normal; font-display: swap; src: url("/fonts/roboto-latin-600-normal.woff2") format("woff2"); }
 @font-face { font-family: "Roboto"; font-weight: 700; font-style: normal; font-display: swap; src: url("/fonts/roboto-latin-700-normal.woff2") format("woff2"); }
 
-/* Design system FilterFinder */
+/* Inter auto-hébergée (la CSP n'autorise pas les polices externes) — SIL OFL 1.1, voir public/fonts/INTER-LICENSE.txt */
+@font-face { font-family: "Inter"; font-weight: 400; font-style: normal; font-display: swap; src: url("/fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-style: normal; font-display: swap; src: url("/fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-style: normal; font-display: swap; src: url("/fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-style: normal; font-display: swap; src: url("/fonts/inter-latin-700-normal.woff2") format("woff2"); }
+
+/* ──────────────────────────────────────────────────────────────
+   Design system Expertises Services
+   Palette dérivée du logo : fond nuit #0F1A2D, double chevron
+   bleu ciel #76B6D4 → #A9D8EE. Toute l'interface part de ces
+   jetons : les changer ici repeint l'application entière.
+   ────────────────────────────────────────────────────────────── */
 @theme {
-  --font-sans: "Roboto", system-ui, sans-serif;
-  --color-night: #131921;
-  --color-navy: #232F3E;
-  --color-action: #F7BE14;
-  --color-action-dark: #e0a900;
-  --color-link: #0275C8;
-  --color-teal: #0E7FA8;
-  --color-page: #F8F8F8;
-  --color-info: #FDF9C9;
-  --color-news: #A8B8D5;
-  --color-slate: #3E4861;
-  --color-brand-red: #E8472B;
+  --font-sans: "Inter", "Roboto", system-ui, sans-serif;
+
+  /* Fonds sombres — le bleu nuit du logo */
+  --color-night: #0F1A2D;        /* en-tête, pied de page, aplats de marque */
+  --color-navy: #17253C;         /* surface sombre secondaire (barres, menus) */
+  --color-abyss: #0A1322;        /* nuit plus profonde : bandes de contraste */
+
+  /* Action — le bleu des chevrons */
+  --color-action: #76B6D4;       /* boutons et accents principaux */
+  --color-action-dark: #5A9CBC;  /* survol / état pressé */
+  --color-action-soft: #A9D8EE;  /* reflet clair du chevron, sur fond sombre */
+
+  /* Bleus de texte, lisibles sur fond clair (contraste AA) */
+  --color-link: #1B6E96;
+  --color-teal: #15718F;
+  --color-slate: #3A4A63;
+
+  /* Fonds clairs */
+  --color-page: #F4F7FA;         /* fond de page, légèrement bleuté */
+  --color-info: #E7F2F9;         /* bandeaux d'information */
+  --color-news: #CDE6F3;         /* bloc newsletter */
+  --color-mist: #DCE7F0;         /* filets et séparateurs */
+
+  /* Signaux */
+  --color-brand-red: #D7452B;
   --color-trust: #00B67A;
-  --radius-ff: 4px;
-  --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.12);
+
+  /* ── Échelle typographique (en px : la base du document est à 17 px, donc 1rem ≠ 16 px) ── */
+  --text-display: 40px;  --text-display--line-height: 1.1;  --text-display--letter-spacing: -0.02em;
+  --text-h2: 24px;       --text-h2--line-height: 1.25;      --text-h2--letter-spacing: -0.01em;
+  --text-h3: 17px;       --text-h3--line-height: 1.35;
+  --text-body: 15px;     --text-body--line-height: 1.55;
+  --text-small: 13px;    --text-small--line-height: 1.45;
+  --text-micro: 11.5px;  --text-micro--line-height: 1.4;    --text-micro--letter-spacing: 0.12em;
+
+  /* Surface neutre : fonds de tuiles et de vignettes sans photo */
+  --color-muted: #EDF1F6;
+
+  /* Largeur de la mise en page : pleine largeur, avec un plafond pour les très grands écrans
+     (au-delà, les lignes deviendraient illisibles et les photos démesurées). */
+  --container-reading: 1920px;
+
+  --radius-ff: 6px;
+  --radius-card: 12px;           /* cartes et tuiles */
+  --radius-panel: 16px;          /* grands panneaux (bandeau, histoire) */
+  --shadow-card: 0 1px 2px rgba(15, 26, 45, 0.06), 0 10px 26px -18px rgba(15, 26, 45, 0.45);
+  --shadow-brand: 0 10px 30px -12px rgba(15, 26, 45, 0.45);
+  --shadow-pop: 0 8px 24px rgba(15, 26, 45, 0.12);   /* survol des cartes */
 }
 
 html { font-size: 17px; }
@@ -31,7 +75,7 @@ body {
   margin: 0;
   font-family: var(--font-sans);
   font-weight: 400;
-  color: #000;
+  color: #0F1A2D;
   background-color: var(--color-page);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -48,18 +92,49 @@ body {
   @apply w-full max-w-4xl h-full mx-auto px-4 lg:mt-50 ;
 }
 .bg-dark{
-  @apply dark:bg-gray-800 bg-white;
+  @apply dark:bg-navy bg-white;
 }
 .text-dark{
-  @apply dark:text-white text-slate-900;
+  @apply dark:text-white text-night;
 }
 .text-sub{
-  @apply dark:text-white/60 text-slate-600;
+  @apply dark:text-white/60 text-slate;
 }
 
 input::placeholder {
   @apply text-gray-400;
 }
+
+/* ── Motifs de marque ──
+   Le dégradé du chevron (clair en haut à gauche → soutenu en bas à droite)
+   sert d'accent : boutons principaux, filets, surlignages. */
+.brand-gradient { background-image: linear-gradient(135deg, var(--color-action-soft) 0%, var(--color-action) 52%, var(--color-action-dark) 100%); }
+.brand-gradient-night { background-image: linear-gradient(135deg, var(--color-navy) 0%, var(--color-night) 55%, var(--color-abyss) 100%); }
+/* Bouton principal : l'aplat du chevron en dégradé, posé sur une ombre bleu nuit. */
+.btn-brand {
+  background-image: linear-gradient(135deg, var(--color-action-soft) 0%, var(--color-action) 52%, var(--color-action-dark) 100%);
+  color: var(--color-night);
+  box-shadow: 0 8px 18px -10px rgba(15, 26, 45, 0.7);
+  transition: filter 0.2s ease, box-shadow 0.2s ease;
+}
+.btn-brand:hover { filter: brightness(0.96); box-shadow: 0 10px 22px -10px rgba(15, 26, 45, 0.8); }
+.btn-brand:active { filter: brightness(0.92); }
+
+/* Bande de marque de l'en-tête : le bleu du chevron, d'un bord à l'autre. */
+.brand-band { background-image: linear-gradient(90deg, var(--color-action) 0%, #68AACB 55%, var(--color-action-dark) 100%); }
+
+.brand-rule { height: 3px; background-image: linear-gradient(90deg, var(--color-action) 0%, var(--color-action-soft) 60%, transparent 100%); }
+.brand-text-gradient { background-image: linear-gradient(120deg, var(--color-action-soft) 0%, var(--color-action) 70%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Anneau de focus unique, dérivé du chevron : visible sur fond clair comme sur fond nuit. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.search-bar-input:focus-visible { outline: none; }
+.search-bar-form:focus-within { border: 2px solid var(--color-action); }
 
 .auth-container {
   position: relative;
@@ -73,7 +148,7 @@ input::placeholder {
   content: "";
   position: absolute;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.571); /* Overlay sombre */
+  background: linear-gradient(135deg, rgba(10, 19, 34, 0.86) 0%, rgba(15, 26, 45, 0.72) 100%); /* Voile nuit */
   z-index: 0;
 }
 
@@ -89,7 +164,7 @@ input::placeholder {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(160deg, rgb(247, 95, 0) 0%, transparent); /* Overlay sur l'illustration */
+  background: linear-gradient(160deg, rgba(118, 182, 212, 0.55) 0%, rgba(15, 26, 45, 0.85) 100%); /* Voile de marque sur l'illustration */
   z-index: 0;
 }
 @keyframes fadeIn {
@@ -120,3 +195,180 @@ input::placeholder {
         }
 
 
+
+/* Accueil : barre de progression des onglets du bandeau */
+@keyframes hero-progress { from { width: 0 } to { width: 100% } }
+.hero-progress { animation-name: hero-progress; animation-timing-function: linear; animation-fill-mode: forwards; width: 0; }
+
+/* ── Devis : mise en page du document et impression ──
+   La copie imprimée est placée en fin de <body> (hors de la mise en page du site) : c'est le seul élément imprimé.
+   `print-color-adjust: exact` force les aplats de couleur à sortir même si « Graphiques d'arrière-plan » est décoché. */
+.qd table { border-collapse: collapse; width: 100%; }
+.qd thead { display: table-header-group; }
+.qd tr { break-inside: avoid; }
+.qd .annex { break-before: page; page-break-before: always; }
+.qs-print-root { display: none; }
+.qd .band i { flex: 1; height: 0; border-top: 9px solid transparent; }
+
+@media print {
+  @page { size: A4; margin: 8mm; }
+  html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+  body > *:not(.qs-print-root) { display: none !important; }
+  .qs-print-root { display: block !important; }
+  .qd, .qd * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  .qd { width: 100% !important; max-width: none !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; font-size: 10.5px !important; }
+  .qd .sheet-body { padding: 14px 10px 18px !important; }
+  /* Sans « Graphiques d'arrière-plan », aucun aplat n'est imprimé : bordures de secours et texte foncé pour rester lisible. */
+  .qd .panel { border: 1px solid #c9c9c9; }
+  .qd thead tr { border-top: 1px solid #000; }
+  .qd .total-due { background: transparent !important; color: #0F1A2D !important; border: 1.5px solid #0F1A2D; }
+}
+
+/* Fiche produit : quand la barre d'achat fixe est visible, le bouton d'aide flottant remonte au-dessus d'elle. */
+body.ff-buybar [data-help-bubble] { bottom: 5.5rem; }
+
+
+/* ==============================
+   EXPERTISES SERVICES - LOGO
+================================ */
+
+.logo-brand {
+  text-decoration: none;
+  width: fit-content;
+}
+
+/* Conteneur du symbole */
+.logo-symbol {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 14px;
+}
+
+/* Image principale */
+.logo-image {
+  display: block;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+
+  opacity: 0;
+  transform: translateY(8px) scale(0.94);
+
+  animation: logo-entrance 900ms
+    cubic-bezier(0.16, 1, 0.3, 1) forwards;
+
+  transition:
+    transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 450ms ease;
+}
+
+/* Reflet lumineux */
+.logo-shine {
+  position: absolute;
+  inset: -30% auto -30% -80%;
+  width: 35%;
+  z-index: 2;
+  pointer-events: none;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.65),
+    rgba(110, 220, 255, 0.35),
+    transparent
+  );
+
+  transform: skewX(-20deg);
+  opacity: 0;
+  animation: logo-shine 1.2s ease-out 900ms forwards;
+}
+
+/* Apparition */
+@keyframes logo-entrance {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.02);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Passage du reflet */
+@keyframes logo-shine {
+  0% {
+    left: -80%;
+    opacity: 0;
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  80% {
+    opacity: 0.8;
+  }
+
+  100% {
+    left: 140%;
+    opacity: 0;
+  }
+}
+
+/* Interaction */
+.logo-brand:hover .logo-image {
+  transform: scale(1.07);
+  filter: drop-shadow(
+    0 0 8px rgba(67, 190, 255, 0.3)
+  );
+}
+
+.logo-brand:hover .logo-shine {
+  animation: logo-shine 900ms ease-out;
+}
+
+/* Typographie */
+.logo-typography {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1;
+}
+
+.logo-title {
+  font-size: 1.15rem;
+  font-weight: 750;
+  letter-spacing: -0.045em;
+}
+
+.logo-subtitle {
+  font-size: 0.62rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
+}
+
+/* Accessibilité */
+@media (prefers-reduced-motion: reduce) {
+  .logo-image {
+    opacity: 1;
+    transform: none;
+    animation: none;
+    transition: none;
+  }
+
+  .logo-shine {
+    display: none;
+    animation: none;
+  }
+}

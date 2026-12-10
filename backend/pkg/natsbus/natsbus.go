@@ -19,6 +19,10 @@ type Bus struct {
 }
 
 // Connect ouvre la connexion et garantit l'existence du flux. Le flux déduplique par Nats-Msg-Id sur 2 minutes.
+//
+// ATTENTION : `subjects` REMPLACE la liste des sujets du flux. Seul le service qui PUBLIE sur un flux a le
+// droit d'appeler Connect dessus ; un consommateur utilise Attach, sans quoi il effacerait les sujets du
+// producteur et ferait échouer toutes ses publications (« no response from stream »).
 func Connect(ctx context.Context, url, stream string, subjects ...string) (*Bus, error) {
 	nc, err := nats.Connect(url, nats.Name("filterfinder"), nats.MaxReconnects(-1), nats.ReconnectWait(time.Second))
 	if err != nil {
@@ -35,6 +39,25 @@ func Connect(ctx context.Context, url, stream string, subjects ...string) (*Bus,
 	}); err != nil {
 		nc.Close()
 		return nil, fmt.Errorf("natsbus: flux %s : %w", stream, err)
+	}
+	return &Bus{Conn: nc, JS: js, Stream: stream}, nil
+}
+
+// Attach ouvre la connexion à un flux EXISTANT, sans jamais toucher à sa configuration. C'est la porte des
+// CONSOMMATEURS : ils n'ont pas à savoir quels sujets le producteur déclare, et ne peuvent pas les écraser.
+func Attach(ctx context.Context, url, stream string) (*Bus, error) {
+	nc, err := nats.Connect(url, nats.Name("filterfinder"), nats.MaxReconnects(-1), nats.ReconnectWait(time.Second))
+	if err != nil {
+		return nil, err
+	}
+	js, err := jetstream.New(nc)
+	if err != nil {
+		nc.Close()
+		return nil, err
+	}
+	if _, err := js.Stream(ctx, stream); err != nil {
+		nc.Close()
+		return nil, fmt.Errorf("natsbus: flux %s introuvable : %w", stream, err)
 	}
 	return &Bus{Conn: nc, JS: js, Stream: stream}, nil
 }

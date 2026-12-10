@@ -11,6 +11,7 @@ import (
 	contentadminv1 "github.com/theb20/FILTER/backend/pkg/gen/contentadmin/v1"
 	financeadminv1 "github.com/theb20/FILTER/backend/pkg/gen/financeadmin/v1"
 	identityv1 "github.com/theb20/FILTER/backend/pkg/gen/identity/v1"
+	notificationv1 "github.com/theb20/FILTER/backend/pkg/gen/notification/v1"
 	sourcingv1 "github.com/theb20/FILTER/backend/pkg/gen/sourcing/v1"
 	"github.com/theb20/FILTER/backend/services/gateway/internal/api"
 	"google.golang.org/grpc/codes"
@@ -27,6 +28,9 @@ type handler struct {
 	cat catalogadminv1.CatalogAdminServiceClient // nil tant que le service catalog n'est pas configuré (501)
 	cms contentadminv1.ContentAdminServiceClient // nil tant que le service content n'est pas configuré (501)
 	src sourcingv1.SourcingServiceClient         // nil tant que le service sourcing n'est pas configuré (les routes répondent alors 501)
+	// notif : nil tant que le service notification n'est pas configuré. Il ne sert QU'À l'administration du
+	// contenu des e-mails et de la liste de blocage ; le gateway ne peut déclencher aucun envoi.
+	notif notificationv1.NotificationServiceClient
 }
 
 var _ api.Handler = (*handler)(nil)
@@ -209,6 +213,7 @@ func toMe(u *identityv1.User) api.Me {
 	me := api.Me{
 		ID: id, Email: u.GetEmail(), EmailVerified: u.GetEmailVerified(), Kind: api.MeKindIndividual, Locale: api.Locale(u.GetLocale()),
 		PreferredCurrency: u.GetPreferredCurrency(), ProConditionsActive: u.GetProConditionsActive(), CreatedAt: u.GetCreatedAt().AsTime(),
+		LoginEmailAlerts: u.GetLoginEmailAlerts(),
 	}
 	if u.GetKind() == identityv1.UserKind_USER_KIND_COMPANY {
 		me.Kind = api.MeKindCompany
@@ -223,7 +228,25 @@ func toMe(u *identityv1.User) api.Me {
 	} else {
 		me.LastName.SetToNull()
 	}
-	me.Phone.SetToNull()
-	me.Company.SetToNull()
+	if u.PhoneE164 != nil {
+		me.Phone = api.NewNilPhoneE164(api.PhoneE164(u.GetPhoneE164()))
+	} else {
+		me.Phone.SetToNull()
+	}
+	if u.Company != nil {
+		me.Company = api.NewNilCompany(toCompany(u.GetCompany()))
+	} else {
+		me.Company.SetToNull()
+	}
+	if u.AvatarUpdatedAt != nil {
+		me.AvatarUpdatedAt = api.NewOptNilDateTime(u.GetAvatarUpdatedAt().AsTime())
+	} else {
+		me.AvatarUpdatedAt.SetToNull()
+	}
+	if u.CoverUpdatedAt != nil {
+		me.CoverUpdatedAt = api.NewOptNilDateTime(u.GetCoverUpdatedAt().AsTime())
+	} else {
+		me.CoverUpdatedAt.SetToNull()
+	}
 	return me
 }

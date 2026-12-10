@@ -11,7 +11,7 @@ export default function BlogNav({ params, asH1 = false }) {
   const tabs = [null, ...(useAsync(fetchBlogCategories, [lang]).data ?? [])];
   const Title = asH1 ? "h1" : "p";
   return (
-    <div className="mx-2.5 mt-2.5 rounded-[4px] bg-white shadow-card">
+    <div className="mx-2.5 mt-2.5 rounded-[6px] bg-white shadow-card">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1 px-4 pt-3 lg:px-6">
         <Title className="text-[28px] font-bold leading-none">{t("blog.title")}</Title>
         <Link to="/" className="ml-auto inline-flex items-center gap-1.5 text-sm font-medium text-link hover:underline">

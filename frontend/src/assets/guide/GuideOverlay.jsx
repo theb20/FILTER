@@ -133,7 +133,7 @@ export default function GuideOverlay() {
             <div className="h-full rounded-full bg-action transition-[width] duration-300" style={{ width: `${((index + 1) / total) * 100}%` }} />
           </div>
           <span className="text-xs tabular-nums text-gray-600">{index + 1} / {total}</span>
-          <button type="button" onClick={stop} aria-label={t("guide.ui.quit")} className="-mr-1 rounded-[3px] p-1 text-gray-600 transition hover:bg-gray-100 hover:text-black"><X size={16} /></button>
+          <button type="button" onClick={stop} aria-label={t("guide.ui.quit")} className="-mr-1 rounded-[6px] p-1 text-gray-600 transition hover:bg-gray-100 hover:text-black"><X size={16} /></button>
         </div>
         {step.scene && (
           <Suspense fallback={<div className="mb-3 h-[13.5rem] rounded-[6px] bg-gray-100 [@media(max-height:560px)]:hidden" aria-hidden="true" />}>
@@ -147,8 +147,8 @@ export default function GuideOverlay() {
         <div className="mt-4 flex items-center justify-between gap-2" data-step-content>
           <button type="button" onClick={() => setEnabled(false)} className="text-xs text-gray-600 underline-offset-2 hover:text-black hover:underline">{t("guide.ui.disable")}</button>
           <div className="flex gap-2">
-            <button type="button" onClick={prev} disabled={index === 0} className="rounded-[3px] border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">{t("guide.ui.prev")}</button>
-            <button type="button" onClick={isLast ? stop : next} className="rounded-[3px] bg-action px-3.5 py-1.5 text-sm font-bold transition hover:bg-action-dark">{isLast ? t("guide.ui.finish") : t("guide.ui.next")}</button>
+            <button type="button" onClick={prev} disabled={index === 0} className="rounded-[6px] border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">{t("guide.ui.prev")}</button>
+            <button type="button" onClick={isLast ? stop : next} className="rounded-[6px] btn-brand px-3.5 py-1.5 text-sm font-bold transition ">{isLast ? t("guide.ui.finish") : t("guide.ui.next")}</button>
           </div>
         </div>
       </section>

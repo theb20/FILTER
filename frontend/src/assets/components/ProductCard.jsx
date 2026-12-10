@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { productPath } from "../lib/seo.js";
 import LineArt from "./LineArt.jsx";
 import { useCartStore } from "../store/cartStore.js";
 import { useNotify } from "../configurations/notificationContext.js";
@@ -6,7 +7,7 @@ import { useI18n } from "../i18n/i18nContext.js";
 import { flyToCart } from "../animation/gsapSetup.js";
 
 const btnPrimary =
-  "inline-flex items-center gap-2 rounded-[3px] bg-action px-4 py-2 font-bold text-black transition-colors hover:bg-action-dark";
+  "inline-flex items-center gap-2 rounded-[6px] btn-brand px-4 py-2 font-bold text-night ";
 
 // Carte produit réutilisable, reliée au store du panier.
 // variant "row" : ligne horizontale (catalogue) ; variant "tile" : carte verticale (grilles, blog).
@@ -37,17 +38,17 @@ export default function ProductCard({ product: p, variant = "row" }) {
 
   if (variant === "tile") {
     return (
-      <article className="flex h-full flex-col rounded-[8px] bg-white p-4 shadow-card">
-        <Link to={`/card?id=${p.id}`} aria-label={name} className="flex h-32 items-center justify-center rounded-[6px] bg-gray-50">
+      <article className="group flex h-full flex-col rounded-[10px] bg-white p-4 shadow-card ring-1 ring-gray-100 transition duration-200 hover:-translate-y-1 hover:shadow-xl hover:ring-action">
+        <Link to={productPath(p)} aria-label={name} className="flex h-36 items-center justify-center overflow-hidden rounded-[8px] bg-gray-50 transition-colors group-hover:bg-white">
           {thumb("h-24")}
         </Link>
         <h3 className="mt-3 text-[17px] font-semibold leading-snug">
-          <Link to={`/card?id=${p.id}`} className="text-link hover:underline">{name}</Link>
+          <Link to={productPath(p)} className="text-link hover:underline">{name}</Link>
         </h3>
         <p className="mt-0.5 text-sm text-gray-700">{t("list.ref")} <strong>{p.reference}</strong> · {p.brand}</p>
         <div className="mt-1">{stock}</div>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
-          <p className="text-[20px] font-bold">{price}</p>
+          <p className="text-[22px] font-extrabold tracking-tight">{price}</p>
           {addButton}
         </div>
       </article>
@@ -55,12 +56,12 @@ export default function ProductCard({ product: p, variant = "row" }) {
   }
 
   return (
-    <li className="flex flex-col gap-4 rounded-[4px] bg-white p-4 shadow-card sm:flex-row">
-      <Link to={`/card?id=${p.id}`} className="flex h-36 w-full shrink-0 items-center justify-center bg-gray-50 sm:w-36" aria-label={name}>
+    <li className="group flex flex-col gap-4 rounded-[8px] bg-white p-4 shadow-card ring-1 ring-transparent transition duration-200 hover:shadow-lg hover:ring-gray-200 sm:flex-row">
+      <Link to={productPath(p)} className="flex h-36 w-full shrink-0 items-center justify-center bg-gray-50 sm:w-36" aria-label={name}>
         {thumb("h-28")}
       </Link>
       <div className="min-w-0 flex-1">
-        <Link to={`/card?id=${p.id}`} className="text-[24px] font-semibold leading-tight text-link hover:underline">{name}</Link>
+        <Link to={productPath(p)} className="text-[24px] font-semibold leading-tight text-link hover:underline">{name}</Link>
         <p className="mt-1 text-sm text-gray-700">{t("list.ref")} <strong>{p.reference}</strong> · {p.brand}</p>
         <div className="mt-1">{stock}</div>
       </div>

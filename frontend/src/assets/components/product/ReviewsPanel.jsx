@@ -6,7 +6,8 @@ import { ratingStats } from "../../lib/productUtils.js";
 import { useI18n } from "../../i18n/i18nContext.js";
 
 // Avis clients RÉELS uniquement : note moyenne, répartition, 3 avis puis « Voir tous les avis ».
-export default function ReviewsPanel({ reviews = [] }) {
+// `bare` : contenu seul, sans panneau ni titre (la fiche produit l'affiche dans un onglet qui porte déjà les deux).
+export default function ReviewsPanel({ reviews = [], bare = false }) {
   const REVIEWS = reviews;
   const { t, locale } = useI18n();
   const [all, setAll] = useState(false);
@@ -14,10 +15,8 @@ export default function ReviewsPanel({ reviews = [] }) {
   const shown = all ? REVIEWS : REVIEWS.slice(0, REVIEWS_PREVIEW);
   const date = (iso) => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(iso));
 
-  return (
-    <section id="reviews" data-guide="product-reviews" aria-labelledby="pd-reviews-title" className="rounded-[8px] bg-white p-5 shadow-card">
-      <h2 id="pd-reviews-title" className="text-[20px] font-bold">{t("pd.reviews")}</h2>
-
+  const body = (
+    <>
       {REVIEWS.length === 0 ? (
         <p className="mt-3 text-gray-700">{t("pd.reviews.none")}</p>
       ) : (<>
@@ -53,11 +52,19 @@ export default function ReviewsPanel({ reviews = [] }) {
       </ul>
 
       {REVIEWS.length > REVIEWS_PREVIEW && (
-        <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-2 w-full rounded-[4px] border border-gray-300 py-2 font-medium text-link hover:bg-gray-50">
+        <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-2 w-full rounded-[6px] border border-gray-300 py-2 font-medium text-link hover:bg-gray-50">
           {all ? t("pd.reviews.less") : t("pd.reviews.all")}
         </button>
       )}
       </>)}
+    </>
+  );
+
+  if (bare) return <div data-guide="product-reviews">{body}</div>;
+  return (
+    <section id="reviews" data-guide="product-reviews" aria-labelledby="pd-reviews-title" className="rounded-[8px] bg-white p-5 shadow-card">
+      <h2 id="pd-reviews-title" className="text-[20px] font-bold">{t("pd.reviews")}</h2>
+      {body}
     </section>
   );
 }

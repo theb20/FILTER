@@ -15,6 +15,7 @@ import (
 	"github.com/theb20/FILTER/backend/pkg/logx"
 	"github.com/theb20/FILTER/backend/pkg/natsbus"
 	"github.com/theb20/FILTER/backend/pkg/outbox"
+	"github.com/theb20/FILTER/backend/services/finance/internal/adapters/cinetpay"
 	"github.com/theb20/FILTER/backend/services/finance/internal/adapters/grpcserver"
 	"github.com/theb20/FILTER/backend/services/finance/internal/adapters/postgres"
 	"github.com/theb20/FILTER/backend/services/finance/internal/adapters/secretbox"
@@ -69,8 +70,34 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	defer bus.Close()
+	// Flux des événements de paiement (`payment.>`) : le relais publie par SUJET, NATS les range dans ce flux, que le
+	// service notification écoute (e-mail « paiement reçu »). Déclaré ici : c'est ce service qui le produit.
+	payBus, err := natsbus.Connect(mctx, natsURL, getenv("NATS_PAYMENT_STREAM", "PAYMENT"), "payment.>")
+	if err != nil {
+		return err
+	}
+	payBus.Close()
 	go (&outbox.Relay{Pool: st.Pool, Bus: bus, Log: log}).Run(ctx)
 	cfg := application.Config{Store: st, Events: &outbox.Publisher{}}
+
+	// Paiement des devis par Mobile Money : CinetPay (API v1). Les clés viennent de l'environnement (Infisical) et ne
+	// sont jamais journalisées ni renvoyées par l'API. Sans clés, seul le virement est proposé.
+	cp, err := cinetpay.New(cinetpay.Config{APIKey: os.Getenv("CINETPAY_API_KEY"), APIPassword: os.Getenv("CINETPAY_API_PASSWORD"),
+		Country: getenv("CINETPAY_COUNTRY", "CI"), BaseURL: os.Getenv("CINETPAY_BASE_URL")})
+	if err != nil {
+		return err
+	}
+	cfg.NotifyURL = os.Getenv("PAYMENT_NOTIFY_URL") // adresse PUBLIQUE de /v1/webhooks/payments/cinetpay
+	switch {
+	case cp == nil:
+		log.Warn("CINETPAY_API_KEY absente : paiement Mobile Money indisponible (virement seulement)")
+	case cfg.NotifyURL == "":
+		log.Warn("PAYMENT_NOTIFY_URL absente : paiement Mobile Money indisponible (CinetPay doit pouvoir notifier)")
+		cfg.Provider = cinetpay.Provider{C: cp}
+	default:
+		cfg.Provider = cinetpay.Provider{C: cp}
+		log.Info("paiement Mobile Money : CinetPay", "sandbox", cp.Sandbox(), "notify", cfg.NotifyURL)
+	}
 	// Chiffrement des numéros de compte bancaire : clé dans un FICHIER (0600). Sans clé, aucun numéro n'est enregistré (le reste fonctionne).
 	if kf := os.Getenv("FINANCE_BANK_KEY_FILE"); kf != "" {
 		box, err := secretbox.FromFile(kf)

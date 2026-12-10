@@ -1,0 +1,16 @@
+@import "tailwindcss";
+@theme {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --color-brand: #1d6fe0;      /* boutons Shop Now, liens View All, menu actif */
+  --color-brand-dark: #1559b8;
+  --color-logo: #f5b400;       /* pastille jaune du logo */
+  --color-price: #e5262f;      /* prix promo + badges -% */
+  --color-ink: #1b1e27;        /* titres */
+  --color-muted: #6b7280;
+  --color-line: #e8eaee;       /* bordures cartes */
+  --color-soft: #f4f6f9;       /* fonds de bannières */
+  --color-navy: #0d1b2a;       /* bandeau code promo */
+  --color-star: #f5b400;
+  --color-ok: #16a34a;         /* badge TOP PRODUCT */
+}
+body { @apply bg-white text-ink antialiased; }

@@ -113,12 +113,22 @@ func userToProto(u *domain.User) *identityv1.User {
 	out := &identityv1.User{
 		Id: u.ID, Email: u.Email, EmailVerified: u.EmailVerified, Kind: kindToProto(u.Kind), Locale: u.Locale, PreferredCurrency: u.PreferredCurrency,
 		ProConditionsActive: u.ProActive(), Status: u.Status, CreatedAt: timestamppb.New(u.CreatedAt),
+		LoginEmailAlerts: u.LoginEmailAlerts,
+	}
+	if u.AvatarUpdatedAt != nil {
+		out.AvatarUpdatedAt = timestamppb.New(*u.AvatarUpdatedAt)
+	}
+	if u.CoverUpdatedAt != nil {
+		out.CoverUpdatedAt = timestamppb.New(*u.CoverUpdatedAt)
 	}
 	if u.FirstName != "" {
 		out.FirstName = &u.FirstName
 	}
 	if u.LastName != "" {
 		out.LastName = &u.LastName
+	}
+	if u.Phone != "" {
+		out.PhoneE164 = &u.Phone
 	}
 	if u.Company != nil {
 		out.Company = companyToProto(u.Company)
@@ -145,6 +155,10 @@ func (s *Server) ResetPassword(ctx context.Context, r *identityv1.ResetPasswordR
 }
 
 // ── connexion via un fournisseur ──
+
+func (s *Server) ListOAuthProviders(_ context.Context, _ *identityv1.ListOAuthProvidersRequest) (*identityv1.ListOAuthProvidersResponse, error) {
+	return &identityv1.ListOAuthProvidersResponse{Providers: s.Svc.OAuthProviders()}, nil
+}
 
 func (s *Server) StartOAuth(ctx context.Context, r *identityv1.StartOAuthRequest) (*identityv1.StartOAuthResponse, error) {
 	u, state, bind, ttl, err := s.Svc.OAuthStart(ctx, r.GetProvider(), r.GetRedirectUri())

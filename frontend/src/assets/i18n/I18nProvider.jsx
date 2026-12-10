@@ -31,8 +31,9 @@ function initialLang() {
   } catch {
     // stockage indisponible : on passe à la langue du navigateur
   }
-  const nav = (navigator.language || "en").slice(0, 2);
-  return DICTIONARIES[nav] ? nav : "en";
+  // Français par défaut (marché ivoirien, et langue indexée par les moteurs : le robot de Google se présente en
+  // « en-US »). L'anglais et l'espagnol restent au choix via le sélecteur, mémorisé ensuite.
+  return "fr";
 }
 
 function initialCurrency() {

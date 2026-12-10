@@ -300,3 +300,17 @@ func testOAuthRefusDesFalsifications(t *testing.T) {
 		t.Errorf("Google non configuré : %v", err)
 	}
 }
+
+// OAuthProviders ne doit annoncer un fournisseur QUE s'il est réellement utilisable : c'est sur cette liste que le
+// site décide d'afficher, ou non, le bouton « Continuer avec Google ».
+func testOAuthFournisseursDisponibles(t *testing.T) {
+	e := newEnv(t, nil)
+	newGoogle(t, e)
+	if got := e.svc.OAuthProviders(); len(got) != 1 || got[0] != "google" {
+		t.Errorf("Google configuré : attendu [google], obtenu %v", got)
+	}
+	e.svc.OAuthCfg.Google = nil
+	if got := e.svc.OAuthProviders(); len(got) != 0 {
+		t.Errorf("Google non configuré : attendu aucune, obtenu %v", got)
+	}
+}

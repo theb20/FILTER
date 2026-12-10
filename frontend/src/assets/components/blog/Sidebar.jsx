@@ -51,7 +51,7 @@ export default function Sidebar({ popular }) {
         <ol className="mt-3 divide-y divide-gray-100">
           {popular.map((a, i) => (
             <li key={a.slug} className="flex items-start gap-3 py-3">
-              <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-action text-sm font-bold text-black">{i + 1}</span>
+              <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-action text-sm font-bold text-night">{i + 1}</span>
               <Link to={postPath(a.slug)} className="font-medium leading-snug hover:underline">{a.title}</Link>
             </li>
           ))}
@@ -61,7 +61,7 @@ export default function Sidebar({ popular }) {
       <section aria-labelledby="advice-title" className="rounded-[8px] bg-navy p-5 text-white shadow-card">
         <h2 id="advice-title" className="text-[20px] font-bold">{t("blog.advice.title")}</h2>
         <p className="mt-1 text-white/90">{t("blog.advice.text")}</p>
-        <a href={waLink(SITE.phone, t("blog.advice.message"))} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-[4px] bg-action px-5 py-2.5 font-bold text-black transition-colors hover:bg-action-dark">
+        <a href={waLink(SITE.phone, t("blog.advice.message"))} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-[6px] btn-brand px-5 py-2.5 font-bold text-night ">
           <FaWhatsapp size={18} aria-hidden="true" /> {t("blog.advice.cta")}
         </a>
       </section>

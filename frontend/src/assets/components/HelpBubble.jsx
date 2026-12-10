@@ -8,6 +8,7 @@ export default function HelpBubble() {
     <Link
       to="/contact"
       aria-label={t("help.label")}
+      data-help-bubble
       className="fixed bottom-4 right-4 z-[900] inline-flex items-center gap-2 rounded-full bg-navy px-4 py-3 text-white shadow-lg hover:bg-night"
     >
       <HelpCircle size={22} aria-hidden="true" />

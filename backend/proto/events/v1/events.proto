@@ -60,6 +60,11 @@ message OrderPaid {
   string order_id = 1;
   string payment_id = 2;
   common.v1.Money amount = 3;
+  // Destinataire porté par l'événement : aucun appel au service order n'est nécessaire pour écrire au client
+  // (voir Audience.ToEventField dans services/notification). `number` est la référence visible du client.
+  string customer_email = 4;
+  string locale = 5;
+  string number = 6;
 }
 
 message OrderCancelled {
@@ -83,6 +88,9 @@ message RefundSucceeded {
   common.v1.Money amount = 3;
   bool restock = 4;
   string credit_note_number = 5;
+  string customer_email = 6;
+  string locale = 7;
+  string number = 8;
 }
 
 // Lève l'alerte du backoffice ; `refund_pending` reste vrai.
@@ -102,10 +110,31 @@ message PaymentSucceeded {
   string source = 6;
 }
 
+// Sujet : `payment.quote_payment_confirmed.v1` (service finance). Paiement d'un devis ENCAISSÉ : Mobile Money confirmé par
+// le prestataire (statut relu chez lui) ou virement confirmé par l'équipe. Déclenche l'e-mail de confirmation au client.
+// Montants en francs CFA ; `remaining` = ce qui reste à payer sur le montant demandé après ce paiement.
+message QuotePaymentConfirmed {
+  string payment_id = 1;
+  string request_id = 2;
+  string quote_number = 3;
+  string email = 4;
+  string name = 5;
+  string locale = 6;
+  int64 amount = 7;
+  string currency = 8;
+  string method = 9;   // mobile_money | bank_transfer
+  string due_kind = 10; // deposit | total
+  int64 remaining = 11;
+  google.protobuf.Timestamp at = 12;
+}
+
 message PaymentFailed {
   string payment_id = 1;
   string order_id = 2;
   string reason = 3;
+  string customer_email = 4;
+  string locale = 5;
+  string number = 6;
 }
 
 message PaymentRefunded {
@@ -220,6 +249,21 @@ message SuspiciousLoginAlertRequested {
   string locale = 5;
 }
 
+// Connexion RÉUSSIE depuis un appareil jamais vu sur ce compte. `token` (lien « ce n'était pas moi ») n'est jamais
+// journalisé. La ville est APPROXIMATIVE (déduite de l'IP) ; vide si inconnue.
+message NewDeviceLoginAlertRequested {
+  string user_id = 1;
+  string email = 2;
+  string locale = 3;
+  google.protobuf.Timestamp at = 4;
+  string ip = 5;
+  string browser = 6;
+  string os = 7;
+  string city = 8;
+  string country = 9;
+  string token = 10;
+}
+
 // Vérification envoyée à la NOUVELLE adresse ; l'ANCIENNE est notifiée. Le jeton n'est jamais journalisé.
 message EmailChangeRequested {
   string user_id = 1;
@@ -243,6 +287,56 @@ message StaffTwoFactorReset {
   string email = 2;
   string actor_id = 3;
   string locale = 4;
+}
+
+// ── Alertes de sécurité du compte (lot 1) ────────────────────────────────────
+// Ces quatre événements informent la personne d'une action sensible sur SON compte. Ils ne portent jamais de
+// secret : ni mot de passe, ni code, ni jeton de session. L'adresse IP sert uniquement à aider la personne à
+// reconnaître l'action.
+
+// Mot de passe modifié. `reason` distingue un changement volontaire d'une réinitialisation par lien.
+message PasswordChanged {
+  string user_id = 1;
+  string email = 2;
+  string locale = 3;
+  google.protobuf.Timestamp at = 4;
+  string ip = 5;
+  string reason = 6; // "changed" (depuis le compte) ou "reset" (via le lien reçu par e-mail)
+}
+
+// Double authentification activée ou désactivée sur un compte du personnel.
+message TwoFactorChanged {
+  string staff_id = 1;
+  string email = 2;
+  string locale = 3;
+  google.protobuf.Timestamp at = 4;
+  bool enabled = 5;       // true = activée, false = désactivée
+  string actor_id = 6;    // vide si la personne a agi elle-même
+}
+
+// Sessions révoquées : déconnexion des autres appareils ou de tous.
+message SessionsRevoked {
+  string user_id = 1;
+  string email = 2;
+  string locale = 3;
+  google.protobuf.Timestamp at = 4;
+  int32 count = 5;
+  string scope = 6; // "others" (sauf l'appareil courant) ou "all"
+}
+
+// Connexion réussie. Émis à CHAQUE connexion ; l'e-mail n'est envoyé que si la personne n'a pas désactivé
+// l'option (users.login_email_alerts). L'alerte « nouvel appareil » reste distincte et toujours envoyée.
+message LoginSucceeded {
+  string user_id = 1;
+  string email = 2;
+  string locale = 3;
+  google.protobuf.Timestamp at = 4;
+  string ip = 5;
+  string browser = 6;
+  string os = 7;
+  string city = 8;
+  string country = 9;
+  string method = 10; // "password", "oauth_google"…
 }
 
 // Consommé par notification ; le jeton n'est jamais journalisé.

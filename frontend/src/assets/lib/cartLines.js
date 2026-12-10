@@ -30,6 +30,7 @@ export function buildLine(entry, product) {
   const tiers = (product.volumeTiers ?? []).map((t) => ({ minQty: t.minQuantity, percent: t.percent }));
   return {
     id: product.id,
+    slug: product.slug ?? "",
     name: product.name,
     reference: product.reference,
     brand: product.brand,
@@ -38,7 +39,11 @@ export function buildLine(entry, product) {
     status: lineStatus(product.availability),
     leadTimeDays: product.leadTimeDays,
     onQuote: product.onQuote,
-    specs: (product.attributes ?? []).slice(0, 4).map((a) => ({ label: a.label, value: `${a.value}${a.unit ? ` ${a.unit}` : ""}` })),
+    // Une caractéristique vraie/fausse s'affiche par un symbole, jamais par « true »/« false ».
+    specs: (product.attributes ?? []).slice(0, 4).map((a) => ({
+      label: a.label,
+      value: typeof a.value === "boolean" ? (a.value ? "✓" : "✗") : `${a.value}${a.unit ? ` ${a.unit}` : ""}`,
+    })),
     compat: product.compat ?? [],
     image: product.image,
     tiers,

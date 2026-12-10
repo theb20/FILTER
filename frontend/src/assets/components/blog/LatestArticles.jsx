@@ -26,7 +26,7 @@ export default function LatestArticles({ params, pageData }) {
                 <Link
                   to={`/blog${buildBlogQuery(params, { kind: k })}`}
                   aria-current={active ? "true" : undefined}
-                  className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${active ? "bg-action text-black" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
+                  className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${active ? "bg-action text-night" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
                 >
                   {t(k ? `blog.kind.${k}` : "blog.kind.all")}
                 </Link>
@@ -56,7 +56,7 @@ export default function LatestArticles({ params, pageData }) {
 
       <div className="mt-4 text-center">
         {filtered && (
-          <Link to="/blog" className="inline-flex rounded-[3px] border border-gray-300 bg-white px-5 py-2.5 font-medium hover:bg-gray-50">{t("blog.viewAll")}</Link>
+          <Link to="/blog" className="inline-flex rounded-[6px] border border-gray-300 bg-white px-5 py-2.5 font-medium hover:bg-gray-50">{t("blog.viewAll")}</Link>
         )}
       </div>
       <Pagination params={params} page={page} pages={pages} />

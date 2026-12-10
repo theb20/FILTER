@@ -33,7 +33,7 @@ export default function GuideSettings() {
           <p className="font-medium">{t("guide.settings.tours")}</p>
           <button type="button" onClick={resetSeen} className="text-sm text-link hover:underline">{t("guide.settings.reset")}</button>
         </div>
-        <ul className="max-h-80 divide-y divide-gray-200 overflow-y-auto rounded-[4px] border border-gray-200">
+        <ul className="max-h-80 divide-y divide-gray-200 overflow-y-auto rounded-[6px] border border-gray-200">
           {tours.filter((x) => x.match(x.path)).map((x) => (
             <li key={x.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
               <div className="min-w-0">
@@ -45,7 +45,7 @@ export default function GuideSettings() {
                 </p>
                 <p className="truncate text-sm text-gray-600">{t(`guide.${x.id}.summary`)}</p>
               </div>
-              <button type="button" onClick={() => start(x.id)} className="shrink-0 rounded-[3px] border border-gray-300 px-3 py-1.5 text-sm font-medium transition hover:bg-gray-50">{t("guide.settings.launch")}</button>
+              <button type="button" onClick={() => start(x.id)} className="shrink-0 rounded-[6px] border border-gray-300 px-3 py-1.5 text-sm font-medium transition hover:bg-gray-50">{t("guide.settings.launch")}</button>
             </li>
           ))}
         </ul>

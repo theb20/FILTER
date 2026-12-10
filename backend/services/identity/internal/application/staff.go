@@ -7,9 +7,11 @@ import (
 	"time"
 
 	"github.com/theb20/FILTER/backend/pkg/apperr"
+	eventsv1 "github.com/theb20/FILTER/backend/pkg/gen/events/v1"
 	"github.com/theb20/FILTER/backend/pkg/jwtx"
 	"github.com/theb20/FILTER/backend/services/identity/internal/domain"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // Issuer affiché par les applications d'authentification.
@@ -243,6 +245,7 @@ func (s *Service) staffSecondFactor(ctx context.Context, token, code, ip, ua, sc
 	now := s.Now()
 	var sess *StaffSession
 	var outErr error
+	var enrolled *domain.StaffUser // renseigné quand la double authentification vient d'être ACTIVÉE
 	// Un code erroné doit être COMPTÉ (donc validé) même si la réponse est une erreur : erreur → nil pour la transaction.
 	err := s.tx(ctx, func(ctx context.Context) error {
 		c, u, err := s.openChallenge(ctx, token, scope, ip)
@@ -280,13 +283,23 @@ func (s *Service) staffSecondFactor(ctx context.Context, token, code, ip, ua, sc
 		}
 		if scope == domain.ScopeConfirm {
 			u.TwoFactorEnabled = true
+			enrolled = u
 		}
 		u.LastLoginAt = &now
 		if err := s.Staff.UpdateStaff(ctx, u); err != nil {
 			return apperr.Internal(err)
 		}
-		sess, err = s.issueStaffSession(ctx, set, u, "", ip, ua, now)
-		return err
+		if sess, err = s.issueStaffSession(ctx, set, u, "", ip, ua, now); err != nil {
+			return err
+		}
+		// Activation de la double authentification : publiée DANS la transaction, comme toute écriture dans
+		// l'outbox. La désactivation passe par ResetStaffTwoFactor, qui publie déjà son propre événement.
+		if enrolled != nil && enrolled.Email != "" {
+			return s.wrap(s.publish(ctx, EvTwoFactorChanged, enrolled.ID, &eventsv1.TwoFactorChanged{
+				StaffId: enrolled.ID, Email: enrolled.Email, Locale: "fr", At: timestamppb.New(now), Enabled: true,
+			}, "fr"))
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err

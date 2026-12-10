@@ -6,7 +6,7 @@ import { useI18n } from "../i18n/i18nContext.js";
 const SCENES = {
   "filter-anatomy": {
     load: () => import("./scenes/filterAnatomy.js"),
-    legend: [["media", "#f7be14"], ["core", "#0275c8"], ["caps", "#00b67a"]],
+    legend: [["media", "#76B6D4"], ["core", "#1B6E96"], ["caps", "#00B67A"]],
   },
 };
 

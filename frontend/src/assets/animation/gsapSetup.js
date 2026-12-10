@@ -22,7 +22,7 @@ export function flyToCart(fromEl) {
   dot.setAttribute("aria-hidden", "true");
   Object.assign(dot.style, {
     position: "fixed", left: "0", top: "0", width: "18px", height: "18px", borderRadius: "9999px",
-    background: "#F7BE14", boxShadow: "0 0 18px 4px rgba(247,190,20,.7)", zIndex: "4000", pointerEvents: "none",
+    background: "#76B6D4", boxShadow: "0 0 18px 4px rgba(118,182,212,.75)", zIndex: "4000", pointerEvents: "none",
   });
   document.body.appendChild(dot);
   const sx = a.left + a.width / 2 - 9, sy = a.top + a.height / 2 - 9;

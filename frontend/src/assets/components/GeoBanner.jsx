@@ -14,9 +14,9 @@ export default function GeoBanner() {
   return (
     <div className="bg-info" role="region" aria-label={t("geo.region")}>
       <div className="mx-auto flex max-w-[1500px] items-center gap-3 px-4 py-2 text-sm lg:px-6">
-        <Info size={18} aria-hidden="true" className="shrink-0" />
+        <Info size={108} aria-hidden="true" className="shrink-0" />
         <p className="flex-1">{t("geo.message", { country: regional.country })}</p>
-        <a href={regional.url} className="rounded-[3px] bg-teal px-3 py-1.5 font-medium text-white hover:opacity-90">
+        <a href={regional.url} className="rounded-[6px] bg-teal px-3 py-1.5 font-medium text-white hover:opacity-90">
           {t("geo.yes")}
         </a>
         <button type="button" aria-label={t("geo.dismiss")} onClick={() => setOpen(false)}>

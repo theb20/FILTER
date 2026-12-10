@@ -44,6 +44,28 @@ export const useAuth = create((set, get) => ({
     return { ok: true };
   },
 
+  /** Remplace le compte affiché (après une modification du profil ou d'une image). */
+  setUser(user) {
+    set({ user });
+  },
+
+  /**
+   * Appel authentifié : en cas de 401 (jeton d'accès expiré, durée de vie courte), renouvelle UNE fois la session via
+   * le cookie de rafraîchissement puis rejoue la requête. Si le renouvellement échoue, la session est terminée.
+   * @param {string} path @param {{method?: string, body?: any}} [opts]
+   */
+  async call(path, opts = {}) {
+    const r = await request(path, { ...opts, token: get().accessToken });
+    if (r.status !== 401) return r;
+    const ref = await request("/auth/refresh", { method: "POST" });
+    if (!ref.ok) {
+      set({ status: "anonymous", user: null, accessToken: null });
+      return r;
+    }
+    set({ accessToken: ref.data.accessToken });
+    return request(path, { ...opts, token: ref.data.accessToken });
+  },
+
   async logout() {
     await request("/auth/logout", { method: "POST" });
     set({ status: "anonymous", user: null, accessToken: null });
@@ -63,19 +85,24 @@ function errorKey(r) {
 export const oauthReturnUrl = () => `${window.location.origin}/oauth/callback`;
 
 /**
- * Connexion Google, étape 1 : on vérifie que le serveur sait la faire (identifiants Google configurés), puis on y va.
- * @returns {Promise<{ok: true} | {ok: false, error: string}>} (si ok, la page est quittée)
+ * Fournisseurs de connexion que CE déploiement sait réellement utiliser (contrat : GET /auth/oauth/providers).
+ * Le site n'affiche un bouton que pour ceux-ci : plus besoin de sonder `/start`, qui tire un secret à chaque appel.
+ * En cas de panne réseau on renvoie une liste vide : mieux vaut masquer le bouton que proposer un flux impossible.
+ * @returns {Promise<string[]>}
  */
-export async function startGoogle() {
-  const url = `/v1/auth/oauth/google/start?redirectUri=${encodeURIComponent(oauthReturnUrl())}`;
-  let res;
-  try {
-    res = await fetch(url, { redirect: "manual", headers: { Accept: "application/json" } });
-  } catch {
-    return { ok: false, error: "auth.err.unavailable" };
-  }
-  // 302 : le navigateur le signale par une réponse « opaque » ; une erreur JSON (404 : non configuré, 429…) est lisible.
-  if (res.type !== "opaqueredirect" && res.status !== 302) return { ok: false, error: res.status === 429 ? "auth.err.throttle" : res.status === 404 ? "auth.err.googleOff" : "auth.err.unavailable" };
-  window.location.assign(url);
-  return { ok: true };
+export async function fetchOAuthProviders() {
+  const r = await request("/auth/oauth/providers");
+  return r.ok && Array.isArray(r.data?.providers) ? r.data.providers : [];
+}
+
+/**
+ * Connexion Google : on quitte le site vers Google, en UN SEUL appel.
+ *
+ * Chaque appel à `/start` tire un nouveau secret (state, vérificateur PKCE, nonce) et pose le cookie `ff_oauth` :
+ * il n'en faut donc qu'un par clic. Comme le serveur répond 302 et que `fetch` ne peut pas lire l'en-tête `Location`
+ * d'une réponse « opaque », la navigation doit partir du navigateur : on y va directement, sans rien sonder.
+ * La disponibilité du fournisseur est connue d'avance par `fetchOAuthProviders` : le bouton n'existe pas sinon.
+ */
+export function startGoogle() {
+  window.location.assign(`/v1/auth/oauth/google/start?redirectUri=${encodeURIComponent(oauthReturnUrl())}`);
 }

@@ -22,7 +22,7 @@ export default function QtyStepper({ value, max, name, onChange }) {
 
   return (
     <div>
-      <div className="inline-flex items-center rounded-[3px] border border-gray-300 bg-white">
+      <div className="inline-flex items-center rounded-[6px] border border-gray-300 bg-white">
         <button type="button" className={btn} disabled={value <= 1} onClick={() => onChange(value - 1)} aria-label={t("cart.qty.dec", { name })}>
           <Minus size={16} aria-hidden="true" />
         </button>

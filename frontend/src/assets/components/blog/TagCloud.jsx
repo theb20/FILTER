@@ -10,7 +10,7 @@ export default function TagCloud({ params }) {
   const tags = useAsync(fetchBlogTags, [lang]).data ?? [];
   if (tags.length === 0) return null;
   return (
-    <section aria-labelledby="tags-title" className="mx-2.5 mt-2.5 rounded-[4px] bg-white p-5 shadow-card">
+    <section aria-labelledby="tags-title" className="mx-2.5 mt-2.5 rounded-[6px] bg-white p-5 shadow-card">
       <h2 id="tags-title" className="text-[22px] font-bold">{t("blog.tags")}</h2>
       <ul className="mt-3 flex flex-wrap gap-2">
         {tags.map((tag) => {
@@ -20,7 +20,7 @@ export default function TagCloud({ params }) {
               <Link
                 to={`/blog${buildBlogQuery(params, { tag: active ? null : tag.slug })}`}
                 aria-current={active ? "true" : undefined}
-                className={`inline-block rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${active ? "border-action bg-action text-black" : "border-gray-300 hover:border-black"}`}
+                className={`inline-block rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${active ? "border-action bg-action text-night" : "border-gray-300 hover:border-black"}`}
               >
                 #{tag.name}
               </Link>

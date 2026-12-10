@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useI18n } from "../i18n/i18nContext.js";
 import { request } from "../lib/api.js";
+import { usePrivatePage } from "../lib/seo.js";
 
 const field =
-  "w-full rounded-[3px] border bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-action";
-const btn = "w-full rounded-[3px] bg-action px-5 py-3 font-bold text-black hover:bg-action-dark";
+  "w-full rounded-[6px] border bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-action";
+const btn = "w-full rounded-[6px] btn-brand px-5 py-3 font-bold text-night ";
 
 // Mot de passe oublié : code à 6 chiffres envoyé par e-mail, puis nouveau mot de passe (tous les appareils sont déconnectés).
 export default function Reset() {
@@ -22,9 +23,7 @@ export default function Reset() {
   const apiErr = (r) => (r.status === 429 ? "auth.err.throttle" : r.status === 0 || r.status >= 500 ? "auth.err.unavailable"
     : r.fields?.some((f) => f.code === "PASSWORD_COMPROMISED") ? "auth.err.compromised" : r.code === "INVALID_CODE" ? "reset.err.code" : "auth.err.rejected");
 
-  useEffect(() => {
-    document.title = t("meta.reset");
-  }, [t]);
+  usePrivatePage(t("meta.reset")); // page privée ou utilitaire : non indexée
 
   const submitEmail = async (e) => {
     e.preventDefault();
@@ -70,7 +69,7 @@ export default function Reset() {
 
   return (
     <div className="mx-2.5 mt-2.5 flex justify-center py-10">
-      <section className="w-full max-w-md rounded-[4px] bg-white p-8 shadow-card" aria-labelledby="reset-title">
+      <section className="w-full max-w-md rounded-[6px] bg-white p-8 shadow-card" aria-labelledby="reset-title">
         <h1 id="reset-title" className="text-[40px] font-bold leading-tight">
           {step === "done" ? t("reset.done") : t("reset.title")}
         </h1>

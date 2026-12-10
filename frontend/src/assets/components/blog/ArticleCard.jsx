@@ -3,7 +3,7 @@ import { Clock } from "lucide-react";
 import { useI18n } from "../../i18n/i18nContext.js";
 import { formatDate, postPath } from "./format.js";
 
-const chip = "inline-block rounded-[3px] bg-action px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-black";
+const chip = "inline-block rounded-[6px] bg-action px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-night";
 
 function Meta({ article, light = false, showAuthor = true }) {
   const { t, locale } = useI18n();

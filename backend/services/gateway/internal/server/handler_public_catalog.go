@@ -182,7 +182,7 @@ func (h *handler) brandIndex(ctx context.Context, c pb.CatalogAdminServiceClient
 
 func (h *handler) summary(p *pb.Product, cats map[string]*pb.Category, brands map[string]*pb.Brand, locale string) api.ProductSummary {
 	name, _ := pickText(p.GetName(), locale)
-	out := api.ProductSummary{ID: uuidOf(p.GetId()), Sku: p.GetSku(), Name: name, Category: categoryRef(cats, p.GetCategoryId(), locale), Price: publicPrice(p), Availability: publicAvailability(p)}
+	out := api.ProductSummary{ID: uuidOf(p.GetId()), Sku: p.GetSku(), Name: name, Slug: api.NewOptString(p.GetSlug()), Category: categoryRef(cats, p.GetCategoryId(), locale), Price: publicPrice(p), Availability: publicAvailability(p)}
 	if b := brands[p.GetBrandId()]; b != nil {
 		out.Brand = api.NewOptNilBrand(publicBrand(b))
 	} else {
@@ -219,7 +219,7 @@ func categoryTree(all []*pb.Category, locale string, root *string, depth int) []
 	var build func(c *pb.Category, d int) api.CategoryNode
 	build = func(c *pb.Category, d int) api.CategoryNode {
 		name, _ := pickText(c.GetName(), locale)
-		n := api.CategoryNode{ID: uuidOf(c.GetId()), Slug: c.GetSlug(), Name: name, Depth: c.GetDepth(), ProductCount: api.NewOptInt64(c.GetProductCount()), Children: []api.CategoryNode{}}
+		n := api.CategoryNode{ID: uuidOf(c.GetId()), Slug: c.GetSlug(), Name: name, Depth: c.GetDepth(), ProductCount: api.NewOptInt64(c.GetProductCount()), Children: []api.CategoryNode{}, ImageUrl: nilStr(c.ImageUrl)}
 		if c.ParentId != nil {
 			n.ParentId = api.NewNilUUID(uuidOf(c.GetParentId()))
 		} else {

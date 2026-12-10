@@ -3,9 +3,11 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net/url"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/theb20/FILTER/backend/pkg/apperr"
@@ -264,6 +266,111 @@ func (h *handler) ListFaq(ctx context.Context, p api.ListFaqParams) (api.ListFaq
 	return &out, nil
 }
 
+func (h *handler) ListHomePartners(ctx context.Context) (api.ListHomePartnersRes, error) {
+	docs, err := h.publicAll(ctx, "home_partner", map[string]string{"published": "true"})
+	if err != nil {
+		return nil, err
+	}
+	str := func(v any) string { s, _ := v.(string); return s }
+	out := api.ListHomePartnersOKApplicationJSON{}
+	for _, d := range docs {
+		m := d.GetData().AsMap()
+		out = append(out, api.PublicHomePartner{ID: uuidOf(d.GetId()), Name: str(m["name"]), LogoUrl: str(m["logoUrl"]), Link: api.NewOptString(str(m["link"]))})
+	}
+	return &out, nil
+}
+
+func (h *handler) ListHeroCards(ctx context.Context, p api.ListHeroCardsParams) (api.ListHeroCardsRes, error) {
+	locale := wantLocale(ctx, p.AcceptLanguage)
+	docs, err := h.publicAll(ctx, "hero_card", map[string]string{"published": "true"})
+	if err != nil {
+		return nil, err
+	}
+	str := func(v any) string { s, _ := v.(string); return s }
+	out := api.ListHeroCardsOKApplicationJSON{}
+	for _, d := range docs {
+		m := d.GetData().AsMap()
+		placement := str(m["placement"])
+		if placement == "" {
+			placement = string(api.PublicHeroCardPlacementHero)
+		}
+		out = append(out, api.PublicHeroCard{ID: uuidOf(d.GetId()), Key: api.NewOptString(str(m["cardKey"])), Title: pickLoc(m["title"], locale),
+			Placement: api.NewOptPublicHeroCardPlacement(api.PublicHeroCardPlacement(placement)), Eyebrow: api.NewOptString(pickLoc(m["eyebrow"], locale)),
+			Text: api.NewOptString(pickLoc(m["text"], locale)), Cta: api.NewOptString(pickLoc(m["cta"], locale)), ImageUrl: str(m["imageUrl"]),
+			Link: api.NewOptString(str(m["link"])), BgColor: api.NewOptString(str(m["bgColor"])), TextColor: api.NewOptString(str(m["textColor"]))})
+	}
+	return &out, nil
+}
+
+// ListOffers : offres publiées dont la période est en cours, dans l'ordre d'affichage du backoffice.
+func (h *handler) ListOffers(ctx context.Context) (api.ListOffersRes, error) {
+	docs, err := h.publicAll(ctx, "offer", map[string]string{"published": "true"})
+	if err != nil {
+		return nil, err
+	}
+	return activeOffers(docs, h.srv.now()), nil
+}
+
+func activeOffers(docs []*pb.Document, now time.Time) *api.ListOffersOKApplicationJSON {
+	out := api.ListOffersOKApplicationJSON{}
+	for _, d := range docs {
+		m := d.GetData().AsMap()
+		end, err := parseTime(str(m, "endsAt"))
+		if err != nil || !now.Before(end) {
+			continue
+		}
+		o := api.PublicOffer{ID: uuidOf(d.GetId()), ProductId: uuidOf(str(m, "productId")), Placement: api.PublicOfferPlacement(str(m, "placement")), EndsAt: end}
+		if s := str(m, "startsAt"); s != "" {
+			start, err := parseTime(s)
+			if err != nil || now.Before(start) {
+				continue
+			}
+			o.StartsAt = api.NewOptDateTime(start)
+		}
+		if p := num(m, "compareAtPrice"); p > 0 {
+			o.CompareAtPrice = api.NewOptInt64(p)
+		}
+		out = append(out, o)
+	}
+	return &out
+}
+
+// ListReviewRatings : note moyenne (au dixième) et nombre d'avis publiés, par produit.
+func (h *handler) ListReviewRatings(ctx context.Context) (api.ListReviewRatingsRes, error) {
+	docs, err := h.publicAll(ctx, "review", map[string]string{"status": "published"})
+	if err != nil {
+		return nil, err
+	}
+	return reviewRatings(docs), nil
+}
+
+func reviewRatings(docs []*pb.Document) *api.ListReviewRatingsOKApplicationJSON {
+	type agg struct{ sum, n int64 }
+	by := map[string]*agg{}
+	var order []string
+	for _, d := range docs {
+		m := d.GetData().AsMap()
+		id := str(m, "productId")
+		if id == "" {
+			continue // témoignage sur le site, pas sur un produit
+		}
+		a := by[id]
+		if a == nil {
+			a = &agg{}
+			by[id] = a
+			order = append(order, id)
+		}
+		a.sum += num(m, "rating")
+		a.n++
+	}
+	out := api.ListReviewRatingsOKApplicationJSON{}
+	for _, id := range order {
+		a := by[id]
+		out = append(out, api.ReviewRating{ProductId: uuidOf(id), Average: math.Round(float64(a.sum)*10/float64(a.n)) / 10, Count: a.n})
+	}
+	return &out
+}
+
 func (h *handler) GetPage(ctx context.Context, p api.GetPageParams) (api.GetPageRes, error) {
 	c, err := h.content()
 	if err != nil {
@@ -280,7 +387,11 @@ func (h *handler) GetPage(ctx context.Context, p api.GetPageParams) (api.GetPage
 	if !flag(m, "published") {
 		return nil, apperr.NotFound("page introuvable")
 	}
-	return &api.PublicPage{Slug: str(m, "slug"), Kind: api.PublicPageKind(str(m, "kind")), Title: pickLoc(m["title"], locale), Body: pickLoc(m["body"], locale), UpdatedAt: res.GetDocument().GetUpdatedAt().AsTime()}, nil
+	out := &api.PublicPage{Slug: str(m, "slug"), Kind: api.PublicPageKind(str(m, "kind")), Title: pickLoc(m["title"], locale), Body: pickLoc(m["body"], locale), UpdatedAt: res.GetDocument().GetUpdatedAt().AsTime()}
+	if u := str(m, "imageUrl"); u != "" {
+		out.ImageUrl = api.NewOptString(u)
+	}
+	return out, nil
 }
 
 func (h *handler) ListShippingZones(ctx context.Context, p api.ListShippingZonesParams) (api.ListShippingZonesRes, error) {

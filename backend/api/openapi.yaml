@@ -107,6 +107,8 @@ tags:
   x-status: draft
 - name: Admin · Contenu
   x-status: draft
+- name: Admin · Notifications
+  x-status: validated
 - name: Admin · Administration
   description: 'Utilisateurs internes, rôles, permissions, journal d''audit, réglages du service identity. Service : identity.'
   x-status: validated
@@ -114,6 +116,9 @@ tags:
   x-status: draft
 - name: Admin · Produits
   description: 'Produits : fiche, cycle de vie (brouillon, à valider, publié, archivé), versions. Service : catalog.'
+  x-status: validated
+- name: Paiement des devis
+  description: 'Paiement d''un devis répondu : Mobile Money en ligne (CinetPay) ou virement bancaire confirmé par l''équipe. Service : finance.'
   x-status: validated
 - name: Admin · Finance
   description: 'Comptabilité : plan, journaux, exercices, écritures, grand livre, balance, approbations. Service : finance.'
@@ -349,6 +354,25 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /auth/oauth/providers:
+    get:
+      operationId: listOAuthProviders
+      tags:
+      - Compte
+      summary: Fournisseurs de connexion réellement disponibles
+      description: 'Liste les fournisseurs que ce déploiement sait utiliser (identifiants configurés). Le site n''affiche un bouton
+        « Continuer avec … » QUE pour ceux-ci : il ne démarre donc jamais un flux voué à l''échec, et n''a plus besoin de sonder
+        `/auth/oauth/{provider}/start` — qui tire un secret (state, PKCE, nonce) et pose un cookie à chaque appel.'
+      security: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthProviders'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /auth/oauth/{provider}/start:
     get:
       operationId: startOAuth
@@ -389,6 +413,30 @@ paths:
                 type: string
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/login-alert/secure:
+    post:
+      operationId: secureAccountFromAlert
+      tags:
+      - Compte
+      summary: « Ce n'était pas moi » (lien de l'alerte de nouvelle connexion)
+      description: Consomme le jeton à usage unique de l'e-mail d'alerte et déconnecte TOUS les appareils du compte. Le site enchaîne
+        sur la réinitialisation du mot de passe. Jeton inconnu, expiré ou déjà utilisé → 400 `INVALID_CODE`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecureAccountRequest'
+      responses:
+        '204':
+          description: Succès
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '422':
           $ref: '#/components/responses/Unprocessable'
         '429':
@@ -1430,6 +1478,83 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /me/quote-requests:
+    get:
+      operationId: listMyQuoteRequests
+      tags:
+      - Compte
+      summary: Mes demandes de devis (suivi)
+      description: 'Les demandes envoyées avec l''adresse e-mail du compte. Exige une adresse VÉRIFIÉE (`EMAIL_NOT_VERIFIED` sinon) : une adresse non confirmée ne donne accès à aucune demande.'
+      security:
+      - customerAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyQuoteRequestList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /me/quote-draft:
+    get:
+      operationId: getMyQuoteDraft
+      tags:
+      - Compte
+      security:
+      - customerAuth: []
+      summary: Mon brouillon de demande de devis
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteDraft'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: putMyQuoteDraft
+      tags:
+      - Compte
+      security:
+      - customerAuth: []
+      summary: Enregistrer mon brouillon de demande de devis
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteDraft'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteDraft'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: deleteMyQuoteDraft
+      tags:
+      - Compte
+      security:
+      - customerAuth: []
+      summary: Supprimer mon brouillon de demande de devis
+      responses:
+        '204':
+          description: Succès
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /me/consents:
     get:
       operationId: getMyConsents
@@ -1477,6 +1602,84 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /me/preferences:
+    get:
+      operationId: getMyPreferences
+      tags:
+      - Compte
+      summary: Mes préférences d'interface
+      security:
+      - customerAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      operationId: putMyPreferences
+      tags:
+      - Compte
+      summary: Enregistrer mes préférences d'interface
+      description: Remplace l'ensemble des préférences du compte (dernière écriture gagnante). Un compte qui n'a jamais rien enregistré reçoit les valeurs par défaut.
+      security:
+      - customerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Preferences'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /me/login-alerts:
+    put:
+      operationId: putMyLoginAlerts
+      tags:
+      - Compte
+      summary: Activer ou désactiver les e-mails de connexion
+      description: N'affecte QUE l'e-mail envoyé à chaque connexion. Les alertes de sécurité (mot de passe
+        modifié, double authentification, sessions révoquées, connexion depuis un nouvel appareil) restent
+        envoyées dans tous les cas.
+      security:
+      - customerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginAlertsPreference'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginAlertsPreference'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /me/data-export:
     post:
       operationId: requestDataExport
@@ -1609,6 +1812,170 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /me/sessions:
+    get:
+      operationId: listMySessions
+      tags:
+      - Compte
+      summary: Mes appareils connectés
+      description: Sessions ACTIVES du compte, avec l'appareil (déduit du navigateur) et la ville APPROXIMATIVE déduite de l'adresse IP
+        (base locale, aucune IP envoyée à un tiers). `current` marque l'appareil de la requête.
+      security:
+      - customerAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySessionList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /me/sessions/{id}:
+    delete:
+      operationId: revokeMySession
+      tags:
+      - Compte
+      summary: Déconnecter un appareil
+      description: Révoque la session (l'appareil devra se reconnecter). Session d'un autre compte ou inconnue → 404.
+      security:
+      - customerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Succès
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /me/sessions/revoke-others:
+    post:
+      operationId: revokeMyOtherSessions
+      tags:
+      - Compte
+      summary: Déconnecter tous les autres appareils
+      security:
+      - customerAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevokedCount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /me/login-activity:
+    get:
+      operationId: listMyLoginActivity
+      tags:
+      - Compte
+      summary: Historique de mes connexions
+      description: Connexions RÉUSSIES des 90 derniers jours (purge automatique au-delà), de la plus récente à la plus ancienne. La position
+        est APPROXIMATIVE (déduite de l'adresse IP).
+      security:
+      - customerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginEventPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /me/images/{kind}:
+    parameters:
+    - name: kind
+      in: path
+      required: true
+      schema:
+        type: string
+        enum:
+        - avatar
+        - cover
+      description: '`avatar` : photo de profil ; `cover` : image de couverture.'
+    get:
+      operationId: getMyImage
+      tags:
+      - Compte
+      summary: Lire ma photo de profil ou ma couverture
+      security:
+      - customerAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyImage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: putMyImage
+      tags:
+      - Compte
+      summary: Remplacer ma photo de profil ou ma couverture
+      description: PNG, JPEG ou WebP, vérifiés par leur CONTENU (pas par l'extension), 600 Kio au plus. Le site redimensionne et
+        réencode l'image avant l'envoi (ce qui retire aussi les métadonnées, dont la position GPS d'une photo).
+      security:
+      - customerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MyImageUpload'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyImageSaved'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      operationId: deleteMyImage
+      tags:
+      - Compte
+      summary: Retirer ma photo de profil ou ma couverture
+      security:
+      - customerAuth: []
+      responses:
+        '204':
+          description: Succès
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /me/tickets:
     get:
       operationId: listMyTickets
@@ -2422,6 +2789,68 @@ paths:
                   $ref: '#/components/schemas/Suggestion'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /search/web:
+    get:
+      operationId: searchWeb
+      tags:
+      - Vitrine · Catalogue
+      summary: Chercher aussi sur le web
+      description: 'Recherche sur une source externe (moteur web), à la demande explicite du visiteur : elle n''est JAMAIS déclenchée par une recherche ordinaire, car chaque appel est facturé. Trois plafonds journaliers s''appliquent ensemble (visiteur, client connecté, adresse réseau), en plus du budget de la source.'
+      parameters:
+      - $ref: '#/components/parameters/Query'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: X-Visitor-Id
+        in: header
+        required: false
+        schema:
+          type: string
+          maxLength: 64
+        description: Identifiant de session anonyme, tiré au hasard par le site. Sert à compter les recherches du jour ; jamais rapproché d''une personne.
+      security: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebSearchResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /search/web/images:
+    get:
+      operationId: searchWebImages
+      tags:
+      - Vitrine · Catalogue
+      summary: Photos d'un résultat web
+      description: 'Photos d''un produit trouvé sur le web, pour sa fiche sur le site. Comme la recherche web, l''appel est facturé : il est décompté des mêmes plafonds journaliers et du budget de la source.'
+      parameters:
+      - $ref: '#/components/parameters/Query'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: X-Visitor-Id
+        in: header
+        required: false
+        schema:
+          type: string
+          maxLength: 64
+        description: Identifiant de session anonyme, tiré au hasard par le site.
+      security: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebImageResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /sectors:
     get:
       operationId: listSectors
@@ -2502,10 +2931,12 @@ paths:
     post:
       operationId: receivePaymentWebhook
       tags:
-      - Paiement
-      summary: Webhook du prestataire de paiement
-      description: 'Corps et en-têtes de signature PROPRES au prestataire : vérifiés par son adaptateur (le format exact sera repris de la documentation
-        officielle avant implémentation). Toujours idempotent (`provider_events`).'
+      - Paiement des devis
+      summary: Notification du prestataire de paiement
+      description: 'Corps OPAQUE propre au prestataire, transmis brut au service finance. CinetPay (API v1) : le corps porte `notify_token`,
+        `merchant_transaction_id` et `transaction_id` ; le jeton est comparé à celui reçu à l''initialisation, puis le statut est TOUJOURS relu
+        auprès de CinetPay avant d''être pris en compte. Idempotent : une notification répétée ne crée rien de plus. Une notification inconnue
+        ou invalide reçoit quand même 200 (le prestataire n''a rien à corriger ; rien n''est révélé).'
       parameters:
       - name: provider
         in: path
@@ -2513,7 +2944,7 @@ paths:
         schema:
           type: string
           enum:
-          - geniuspay
+          - cinetpay
       security: []
       requestBody:
         required: true
@@ -2530,13 +2961,315 @@ paths:
                 $ref: '#/components/schemas/WebhookAck'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-provider-specific: true
+  /me/quote-requests/{id}/payments:
+    post:
+      operationId: startMyQuotePayment
+      tags:
+      - Paiement des devis
+      summary: Payer un devis reçu
+      description: 'Le MONTANT n''est jamais fourni par le navigateur : il est recalculé depuis le devis envoyé (acompte ou total, selon le
+        réglage du devis) moins ce qui est déjà payé. `mobile_money` renvoie l''adresse de la page CinetPay (`redirectUrl`) ; un paiement
+        Mobile Money encore en attente est réutilisé plutôt que dupliqué. `bank_transfer` enregistre la DÉCLARATION du client (« j''ai
+        effectué le virement »), que l''équipe confirme à réception. 422 si le moyen n''est pas proposé sur ce devis, si le devis a expiré
+        ou est clos, ou si le montant sort des limites du prestataire (100 à 2 500 000 F CFA) ; 409 si tout est déjà payé ou si un virement
+        déclaré attend sa confirmation ; 503 (`PAYMENT_PROVIDER_UNAVAILABLE`) si le prestataire ne répond pas.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - customerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartQuotePaymentInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePaymentStarted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-      x-provider-specific: true
+  /me/quote-payments/{id}/check:
+    post:
+      operationId: checkMyQuotePayment
+      tags:
+      - Paiement des devis
+      summary: Relire le statut d'un paiement (retour de la page de paiement)
+      description: Interroge le prestataire pour un paiement Mobile Money encore en attente ; sinon renvoie l'état enregistré. Seul le titulaire
+        du devis y a accès.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - customerAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyQuotePayment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /admin/finance/payment-settings:
+    get:
+      operationId: adminFinancePaymentSettingsGet
+      tags:
+      - Admin · Finance
+      summary: Réglages du paiement des devis
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancePaymentSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: payments:read
+    put:
+      operationId: adminFinancePaymentSettingsPut
+      tags:
+      - Admin · Finance
+      summary: Modifier les réglages du paiement des devis
+      description: Coordonnées bancaires affichées au client, activation du Mobile Money, et comptes utilisés pour l'écriture d'encaissement.
+        Les clés CinetPay ne passent JAMAIS par ici (variables d'environnement du service finance).
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinancePaymentSettingsInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancePaymentSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: payments:settings
+  /admin/finance/quote-payments:
+    get:
+      operationId: adminFinanceQuotePaymentsList
+      tags:
+      - Admin · Finance
+      summary: Paiements des devis
+      parameters:
+      - name: requestId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/QuotePaymentStatus'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePaymentAdminPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: payments:read
+  /admin/finance/quote-payments/{id}/confirm:
+    post:
+      operationId: adminFinanceQuotePaymentsConfirm
+      tags:
+      - Admin · Finance
+      summary: Confirmer la réception d'un virement
+      description: Le paiement passe à `succeeded`, l'encaissement est enregistré en comptabilité (écriture en BROUILLON) et le client reçoit
+        un e-mail. Seulement pour un virement déclaré (`awaiting_confirmation`).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmQuotePaymentInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePaymentAdmin'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-required-permission: payments:reconcile
+  /admin/finance/quote-payments/{id}/reject:
+    post:
+      operationId: adminFinanceQuotePaymentsReject
+      tags:
+      - Admin · Finance
+      summary: Refuser un virement déclaré mais non reçu
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectQuotePaymentInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePaymentAdmin'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-required-permission: payments:reconcile
+  /admin/finance/quote-payments/{id}/check:
+    post:
+      operationId: adminFinanceQuotePaymentsCheck
+      tags:
+      - Admin · Finance
+      summary: Relire le statut d'un paiement Mobile Money auprès du prestataire
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePaymentAdmin'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-permission: payments:read
+  /admin/finance/quote-payments/{id}/accounting:
+    post:
+      operationId: adminFinanceQuotePaymentsAccounting
+      tags:
+      - Admin · Finance
+      summary: Enregistrer l'encaissement en comptabilité (si les réglages manquaient lors du paiement)
+      description: Idempotent. Crée l'opération de recette et son écriture en BROUILLON ; ne fait rien si elle existe déjà.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePaymentAdmin'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: finance:write
   /admin/attribute-defs:
     get:
       operationId: adminAttributeDefsList
@@ -7333,6 +8066,54 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /admin/me/preferences:
+    get:
+      operationId: adminGetMyPreferences
+      tags:
+      - Admin · Authentification
+      summary: Mes préférences d'interface (personnel)
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      operationId: adminPutMyPreferences
+      tags:
+      - Admin · Authentification
+      summary: Enregistrer mes préférences d'interface (personnel)
+      description: Remplace l'ensemble des préférences du compte (dernière écriture gagnante). Un compte qui n'a jamais rien enregistré reçoit les valeurs par défaut.
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Preferences'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /admin/message-log:
     get:
       operationId: adminMessageLogList
@@ -7531,6 +8312,109 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
       x-required-permission: notifications:write
+  /admin/notification-templates:
+    get:
+      operationId: adminNotificationTemplatesList
+      tags:
+      - Admin · Notifications
+      summary: Contenu des e-mails
+      description: >-
+        Textes des e-mails, par clé et par langue. Les clés sont imposées par la table des règles du service
+        notification : elles ne se créent ni ne se suppriment depuis le backoffice, seul leur CONTENU se
+        modifie. Une vingtaine de clés en trois langues : la liste tient en une réponse.
+      security:
+      - staffAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Locale'
+      - name: keyPrefix
+        in: query
+        required: false
+        description: Début de clé, par exemple « account. ».
+        schema:
+          type: string
+          maxLength: 80
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NotificationTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: notifications:read
+    put:
+      operationId: adminNotificationTemplatesPut
+      tags:
+      - Admin · Notifications
+      summary: Enregistrer le contenu d'un e-mail
+      description: >-
+        Crée ou remplace le texte d'un couple (clé, langue). La clé et la langue sont dans le CORPS et non dans
+        le chemin : une clé contient des points, et parfois un « # » pour les variantes, qui ne traversent pas
+        proprement un segment d'URL. Le chemin du bouton doit commencer par « / » et sa base rester « site » ou
+        « backoffice » : l'URL complète vient de la configuration du service, jamais du contenu.
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationTemplateInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: notifications:write
+  /admin/notification-templates/preview:
+    post:
+      operationId: adminNotificationTemplatesPreview
+      tags:
+      - Admin · Notifications
+      summary: Relire un e-mail avant de l'enregistrer
+      description: >-
+        Rend le BROUILLON tel qu'une personne le recevrait, avec des valeurs d'exemple. N'enregistre rien et
+        n'envoie aucun e-mail. `unknownFields` liste les marqueurs que l'événement ne fournit pas : ils seront
+        effacés silencieusement au rendu, et c'est presque toujours une faute de frappe.
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationTemplateInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationTemplatePreview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: notifications:read
   /admin/order-settings:
     get:
       operationId: adminOrderSettingsGet
@@ -10526,6 +11410,67 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
       x-required-permission: shipping:write
+  /admin/suppressions:
+    get:
+      operationId: adminSuppressionsList
+      tags:
+      - Admin · Notifications
+      summary: Adresses définitivement bloquées
+      description: >-
+        Adresses auxquelles plus aucun e-mail ne part, pas même une alerte de sécurité : rebond permanent,
+        plainte pour pourriel, ou décision humaine. Elles y entrent par les notifications signées du
+        fournisseur d'envoi.
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Suppression'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: notifications:read
+  /admin/suppressions/{email}:
+    delete:
+      operationId: adminSuppressionsUnblock
+      tags:
+      - Admin · Notifications
+      summary: Rendre une adresse joignable
+      description: >-
+        Seul recours quand un blocage est survenu à tort : les messages obligatoires ne passent pas outre un
+        blocage, donc la personne est coupée de la récupération de son compte tant qu'elle y figure. À
+        n'utiliser que si l'adresse est réellement valide : la débloquer pour continuer d'écrire à une boîte
+        morte abîme la réputation du domaine d'envoi, donc les e-mails de tout le monde.
+      security:
+      - staffAuth: []
+      parameters:
+      - name: email
+        in: path
+        required: true
+        schema:
+          type: string
+          format: email
+          maxLength: 320
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuppressionUnblocked'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: notifications:write
   /admin/staff-users:
     get:
       operationId: adminStaffUsersList
@@ -12854,6 +13799,606 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
       x-required-permission: content:write
+  /admin/quote-responses:
+    get:
+      operationId: adminQuoteResponsesList
+      tags:
+      - Admin · Contenu du site
+      summary: 'Lister : Réponses aux devis'
+      parameters:
+      - $ref: '#/components/parameters/Query'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsQuoteResponsePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: quotes:read
+    post:
+      operationId: adminQuoteResponsesCreate
+      tags:
+      - Admin · Contenu du site
+      summary: 'Créer : Réponse'
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsQuoteResponseInput'
+      responses:
+        '201':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsQuoteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: quotes:write
+  /admin/quote-responses/{id}:
+    get:
+      operationId: adminQuoteResponsesGet
+      tags:
+      - Admin · Contenu du site
+      summary: 'Lire : Réponse'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsQuoteResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-permission: quotes:read
+    put:
+      operationId: adminQuoteResponsesUpdate
+      tags:
+      - Admin · Contenu du site
+      summary: 'Modifier : Réponse'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsQuoteResponseInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsQuoteResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: quotes:write
+    delete:
+      operationId: adminQuoteResponsesDelete
+      tags:
+      - Admin · Contenu du site
+      summary: 'Supprimer : Réponse'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '204':
+          description: Succès
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-required-permission: quotes:write
+  /admin/hero-cards:
+    get:
+      operationId: adminHeroCardList
+      tags:
+      - Admin · Contenu du site
+      summary: 'Lister : Bannières et boutons flottants'
+      parameters:
+      - $ref: '#/components/parameters/Query'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsHeroCardPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: content:read
+    post:
+      operationId: adminHeroCardCreate
+      tags:
+      - Admin · Contenu du site
+      summary: 'Créer : Carte'
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsHeroCardInput'
+      responses:
+        '201':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsHeroCard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: content:write
+  /admin/hero-cards/{id}:
+    get:
+      operationId: adminHeroCardGet
+      tags:
+      - Admin · Contenu du site
+      summary: 'Lire : Carte'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsHeroCard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-permission: content:read
+    put:
+      operationId: adminHeroCardUpdate
+      tags:
+      - Admin · Contenu du site
+      summary: 'Modifier : Carte'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsHeroCardInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsHeroCard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: content:write
+    delete:
+      operationId: adminHeroCardDelete
+      tags:
+      - Admin · Contenu du site
+      summary: 'Supprimer : Carte'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '204':
+          description: Succès
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-required-permission: content:write
+  /admin/home-partners:
+    get:
+      operationId: adminHomePartnerList
+      tags:
+      - Admin · Contenu du site
+      summary: 'Lister : Partenaires (accueil)'
+      parameters:
+      - $ref: '#/components/parameters/Query'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsHomePartnerPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: content:read
+    post:
+      operationId: adminHomePartnerCreate
+      tags:
+      - Admin · Contenu du site
+      summary: 'Créer : Partenaire'
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsHomePartnerInput'
+      responses:
+        '201':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsHomePartner'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: content:write
+  /admin/home-partners/{id}:
+    get:
+      operationId: adminHomePartnerGet
+      tags:
+      - Admin · Contenu du site
+      summary: 'Lire : Partenaire'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsHomePartner'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-permission: content:read
+    put:
+      operationId: adminHomePartnerUpdate
+      tags:
+      - Admin · Contenu du site
+      summary: 'Modifier : Partenaire'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsHomePartnerInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsHomePartner'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: content:write
+    delete:
+      operationId: adminHomePartnerDelete
+      tags:
+      - Admin · Contenu du site
+      summary: 'Supprimer : Partenaire'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '204':
+          description: Succès
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-required-permission: content:write
+  /admin/offers:
+    get:
+      operationId: adminOfferList
+      tags:
+      - Admin · Contenu du site
+      summary: 'Lister : Offres (accueil)'
+      parameters:
+      - $ref: '#/components/parameters/Query'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsOfferPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: content:read
+    post:
+      operationId: adminOfferCreate
+      tags:
+      - Admin · Contenu du site
+      summary: 'Créer : Offre'
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsOfferInput'
+      responses:
+        '201':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsOffer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: content:write
+  /admin/offers/{id}:
+    get:
+      operationId: adminOfferGet
+      tags:
+      - Admin · Contenu du site
+      summary: 'Lire : Offre'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsOffer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-permission: content:read
+    put:
+      operationId: adminOfferUpdate
+      tags:
+      - Admin · Contenu du site
+      summary: 'Modifier : Offre'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsOfferInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsOffer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: content:write
+    delete:
+      operationId: adminOfferDelete
+      tags:
+      - Admin · Contenu du site
+      summary: 'Supprimer : Offre'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '204':
+          description: Succès
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-required-permission: content:write
   /admin/pages/{id}/publish:
     post:
       operationId: adminPagesPublish
@@ -14665,6 +16210,137 @@ paths:
                 $ref: '#/components/schemas/CmsCommerceSettings'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /admin/home-settings:
+    get:
+      operationId: adminHomeSettingsGet
+      tags:
+      - Admin · Contenu du site
+      summary: 'Lire : Textes de l''accueil'
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsHomeSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: content:read
+    put:
+      operationId: adminHomeSettingsPut
+      tags:
+      - Admin · Contenu du site
+      summary: 'Enregistrer : Textes de l''accueil'
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsHomeSettings'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsHomeSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: content:write
+  /home-settings:
+    get:
+      operationId: getHomeSettings
+      tags:
+      - Vitrine · Contenu
+      summary: Textes de l'accueil
+      security: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsHomeSettings'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /admin/uploads:
+    post:
+      operationId: adminUploadImage
+      tags:
+      - Admin · Contenu du site
+      summary: 'Téléverser une image (PNG, JPEG ou WebP, 5 Mo)'
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImageUpload'
+      responses:
+        '201':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageUploaded'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: media:write
+  /files/{name}:
+    get:
+      operationId: getUploadedImage
+      tags:
+      - Vitrine · Contenu
+      summary: Image téléversée (devis, logo, cachet)
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-f0-9]{32}\.(png|jpg|webp)$
+      security: []
+      responses:
+        '200':
+          description: Succès
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
   /faq:
     get:
       operationId: listFaq
@@ -14683,6 +16359,82 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/PublicFaqItem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /hero-cards:
+    get:
+      operationId: listHeroCards
+      tags:
+      - Vitrine · Contenu
+      summary: Cartes, raccourcis et boutons flottants de l'accueil
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      security: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicHeroCard'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /home-partners:
+    get:
+      operationId: listHomePartners
+      tags:
+      - Vitrine · Contenu
+      summary: Partenaires de l'accueil
+      security: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicHomePartner'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /offers:
+    get:
+      operationId: listOffers
+      tags:
+      - Vitrine · Contenu
+      summary: Offres en cours de l'accueil
+      description: Offres publiées dont la période est en cours (début passé ou absent, fin non atteinte), dans l'ordre d'affichage.
+      security: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicOffer'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /review-ratings:
+    get:
+      operationId: listReviewRatings
+      tags:
+      - Vitrine · Contenu
+      summary: Note moyenne des produits
+      description: Une ligne par produit ayant au moins un avis publié.
+      security: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReviewRating'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /pages/{slug}:
@@ -15140,6 +16892,844 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    MyQuoteRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        subject:
+          type: string
+        reference:
+          type: string
+        company:
+          type: string
+        status:
+          type: string
+          enum:
+          - new
+          - in_progress
+          - quoted
+          - closed
+        itemCount:
+          type: integer
+          format: int64
+          minimum: 0
+        quote:
+          $ref: '#/components/schemas/MyQuote'
+        payment:
+          $ref: '#/components/schemas/MyQuotePaymentState'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - status
+      - itemCount
+      - createdAt
+      - updatedAt
+      additionalProperties: false
+    MyQuoteLine:
+      type: object
+      properties:
+        reference:
+          type: string
+        name:
+          type: string
+        quantity:
+          type: integer
+          format: int64
+        unitPrice:
+          type: integer
+          format: int64
+        discountPct:
+          type: number
+        lineTotal:
+          type: integer
+          format: int64
+        image:
+          type: string
+        leadTime:
+          type: string
+        note:
+          type: string
+        optional:
+          type: boolean
+      required:
+      - reference
+      - quantity
+      additionalProperties: false
+    QuotePaymentMethodKind:
+      type: string
+      enum:
+      - mobile_money
+      - bank_transfer
+      description: '`mobile_money` : en ligne via CinetPay (Orange, MTN, Moov, Wave) ; `bank_transfer` : virement confirmé par l''équipe.'
+    QuotePaymentStatus:
+      type: string
+      enum:
+      - pending
+      - awaiting_confirmation
+      - succeeded
+      - failed
+      - cancelled
+      description: '`pending` : paiement Mobile Money ouvert chez le prestataire ; `awaiting_confirmation` : virement déclaré par le client,
+        à confirmer par l''équipe ; `succeeded` : encaissé ; `failed` : refusé par le prestataire ou virement non reçu ; `cancelled` : abandonné
+        ou expiré.'
+    StartQuotePaymentInput:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/QuotePaymentMethodKind'
+      required:
+      - method
+      additionalProperties: false
+    MyQuotePayment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        method:
+          $ref: '#/components/schemas/QuotePaymentMethodKind'
+        status:
+          $ref: '#/components/schemas/QuotePaymentStatus'
+        amount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: En francs CFA (XOF).
+        createdAt:
+          type: string
+          format: date-time
+        settledAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - method
+      - status
+      - amount
+      - createdAt
+      - settledAt
+      additionalProperties: false
+    QuotePaymentStarted:
+      type: object
+      properties:
+        payment:
+          $ref: '#/components/schemas/MyQuotePayment'
+        redirectUrl:
+          type:
+          - string
+          - 'null'
+          format: uri
+          description: Page de paiement du prestataire (Mobile Money) ; null pour un virement.
+      required:
+      - payment
+      - redirectUrl
+      additionalProperties: false
+    QuotePaymentOption:
+      type: object
+      properties:
+        method:
+          $ref: '#/components/schemas/QuotePaymentMethodKind'
+        available:
+          type: boolean
+        unavailableReason:
+          type:
+          - string
+          - 'null'
+          enum:
+          - over_limit
+          - under_limit
+          - not_configured
+          - null
+          description: '`over_limit` / `under_limit` : montant hors des limites du prestataire (100 à 2 500 000 F CFA pour CinetPay) ;
+            `not_configured` : moyen non encore activé par l''entreprise.'
+      required:
+      - method
+      - available
+      - unavailableReason
+      additionalProperties: false
+    BankTransferInstructions:
+      type: object
+      properties:
+        bankName:
+          type: string
+        accountHolder:
+          type: string
+        iban:
+          type: string
+        bic:
+          type: string
+        accountNumber:
+          type: string
+          description: RIB (numéro de compte local).
+        reference:
+          type: string
+          description: Référence à indiquer sur le virement (numéro du devis).
+        instructions:
+          type: string
+      required:
+      - bankName
+      - accountHolder
+      - iban
+      - bic
+      - accountNumber
+      - reference
+      - instructions
+      additionalProperties: false
+    MyQuotePaymentState:
+      type: object
+      description: Ce que le client doit payer pour ce devis, et comment. Absent tant que le devis n'autorise aucun moyen de paiement.
+      properties:
+        dueKind:
+          type: string
+          enum:
+          - deposit
+          - total
+        amountDue:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Montant demandé (acompte ou total du devis).
+        paid:
+          type: integer
+          format: int64
+          minimum: 0
+        remaining:
+          type: integer
+          format: int64
+          minimum: 0
+        status:
+          type: string
+          enum:
+          - due
+          - processing
+          - paid
+          description: '`processing` : un paiement attend le prestataire ou la confirmation de l''équipe.'
+        expired:
+          type: boolean
+          description: Le devis a dépassé sa date de validité ; il ne se paie plus en ligne.
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotePaymentOption'
+        bankTransfer:
+          anyOf:
+          - $ref: '#/components/schemas/BankTransferInstructions'
+          - type: 'null'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyQuotePayment'
+      required:
+      - dueKind
+      - amountDue
+      - paid
+      - remaining
+      - status
+      - expired
+      - options
+      - bankTransfer
+      - payments
+      additionalProperties: false
+    FinancePaymentSettings:
+      type: object
+      properties:
+        mobileMoneyEnabled:
+          type: boolean
+        providerConfigured:
+          type: boolean
+          description: Les clés CinetPay sont présentes côté serveur (lecture seule).
+        providerSandbox:
+          type: boolean
+          description: Clés de TEST (sk_test_) ; aucun argent réel ne circule.
+        bankName:
+          type: string
+        accountHolder:
+          type: string
+        iban:
+          type: string
+        bic:
+          type: string
+        accountNumber:
+          type: string
+        bankInstructions:
+          type: string
+        depositCategoryId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Catégorie de recette des ACOMPTES (compte d'avances clients, au choix du comptable).
+        totalCategoryId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Catégorie de recette des paiements du TOTAL.
+        mobileMoneyAccountId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Compte de trésorerie qui reçoit les paiements CinetPay.
+        bankTransferAccountId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Compte bancaire qui reçoit les virements.
+        journalId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        accountingReady:
+          type: boolean
+          description: Catégories, comptes et journal renseignés ; sinon les paiements sont encaissés sans écriture.
+        updatedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - mobileMoneyEnabled
+      - providerConfigured
+      - providerSandbox
+      - bankName
+      - accountHolder
+      - iban
+      - bic
+      - accountNumber
+      - bankInstructions
+      - depositCategoryId
+      - totalCategoryId
+      - mobileMoneyAccountId
+      - bankTransferAccountId
+      - journalId
+      - accountingReady
+      - updatedAt
+      additionalProperties: false
+    FinancePaymentSettingsInput:
+      type: object
+      properties:
+        mobileMoneyEnabled:
+          type: boolean
+        bankName:
+          type: string
+          maxLength: 120
+        accountHolder:
+          type: string
+          maxLength: 120
+        iban:
+          type: string
+          maxLength: 40
+        bic:
+          type: string
+          maxLength: 11
+        accountNumber:
+          type: string
+          maxLength: 40
+        bankInstructions:
+          type: string
+          maxLength: 1000
+        depositCategoryId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        totalCategoryId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        mobileMoneyAccountId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        bankTransferAccountId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        journalId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - mobileMoneyEnabled
+      - bankName
+      - accountHolder
+      - iban
+      - bic
+      - accountNumber
+      - bankInstructions
+      additionalProperties: false
+    QuotePaymentAdmin:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        requestId:
+          type: string
+          format: uuid
+        quoteNumber:
+          type: string
+        dueKind:
+          type: string
+          enum:
+          - deposit
+          - total
+        method:
+          $ref: '#/components/schemas/QuotePaymentMethodKind'
+        status:
+          $ref: '#/components/schemas/QuotePaymentStatus'
+        amount:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        customerEmail:
+          type: string
+        customerName:
+          type: string
+        provider:
+          type:
+          - string
+          - 'null'
+        providerTransactionId:
+          type:
+          - string
+          - 'null'
+        payerPhone:
+          type:
+          - string
+          - 'null'
+        failureReason:
+          type:
+          - string
+          - 'null'
+        note:
+          type:
+          - string
+          - 'null'
+        operationId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Opération de recette créée en comptabilité ; null si les réglages comptables manquaient.
+        decidedBy:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        settledAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - id
+      - requestId
+      - quoteNumber
+      - dueKind
+      - method
+      - status
+      - amount
+      - currency
+      - customerEmail
+      - customerName
+      - provider
+      - providerTransactionId
+      - payerPhone
+      - failureReason
+      - note
+      - operationId
+      - decidedBy
+      - createdAt
+      - settledAt
+      additionalProperties: false
+    QuotePaymentAdminPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotePaymentAdmin'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+      required:
+      - items
+      - page
+      additionalProperties: false
+    ConfirmQuotePaymentInput:
+      type: object
+      properties:
+        receivedOn:
+          type: string
+          format: date
+          description: Date de valeur du virement sur le relevé.
+        note:
+          type: string
+          maxLength: 500
+      required:
+      - receivedOn
+      additionalProperties: false
+    RejectQuotePaymentInput:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+      required:
+      - reason
+      additionalProperties: false
+    MyQuote:
+      type: object
+      properties:
+        number:
+          type: string
+        intro:
+          type: string
+        version:
+          type: string
+        incoterm:
+          type: string
+        correspondent:
+          type: string
+        other:
+          type: integer
+          format: int64
+        acompte:
+          type: integer
+          format: int64
+        remaining:
+          type: integer
+          format: int64
+        annexes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyQuoteImage'
+        sentAt:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date-time
+        deliveryPlace:
+          type: string
+        deliveryDelay:
+          type: string
+        paymentTerms:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyQuoteLine'
+        subtotal:
+          type: integer
+          format: int64
+        discountPct:
+          type: number
+        discountAmount:
+          type: integer
+          format: int64
+        shipping:
+          type: integer
+          format: int64
+        vatRate:
+          type: number
+        vatAmount:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+      required:
+      - lines
+      - total
+      additionalProperties: false
+    MyQuoteRequestList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyQuoteRequest'
+      required:
+      - items
+      additionalProperties: false
+    CmsQuoteRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        company:
+          type: string
+          maxLength: 255
+        phone:
+          type: string
+          maxLength: 255
+        message:
+          type: string
+          maxLength: 20000
+        subject:
+          type: string
+          maxLength: 255
+        reference:
+          type: string
+          maxLength: 255
+        address:
+          type: string
+          maxLength: 255
+        attention:
+          type: string
+          maxLength: 255
+        jobTitle:
+          type: string
+          maxLength: 255
+        deliveryPlace:
+          type: string
+          maxLength: 255
+        deliveryDelay:
+          type: string
+          maxLength: 255
+        paymentTerms:
+          type: string
+          maxLength: 255
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteRequestItem'
+          maxItems: 100
+        status:
+          type: string
+          enum:
+          - new
+          - in_progress
+          - quoted
+          - closed
+        note:
+          type: string
+          maxLength: 20000
+      required:
+      - id
+      - createdAt
+      - updatedAt
+      - name
+      - email
+      - status
+      additionalProperties: false
+    CmsSiteSettings:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        publisher:
+          type: string
+          maxLength: 255
+        phone:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        address:
+          type: string
+          maxLength: 255
+        linkedinUrl:
+          type: string
+          format: uri
+          maxLength: 2000
+        facebookUrl:
+          type: string
+          format: uri
+          maxLength: 2000
+        youtubeUrl:
+          type: string
+          format: uri
+          maxLength: 2000
+        reviewsUrl:
+          type: string
+          format: uri
+          maxLength: 2000
+        regionalCountry:
+          type: string
+          maxLength: 255
+        regionalUrl:
+          type: string
+          format: uri
+          maxLength: 2000
+        crossReferencesClaim:
+          type: string
+          maxLength: 255
+        stockValueClaim:
+          type: string
+          maxLength: 255
+        foundedYear:
+          type: string
+          maxLength: 255
+        rccm:
+          type: string
+          maxLength: 255
+        taxNumber:
+          type: string
+          maxLength: 255
+        capital:
+          type: string
+          maxLength: 255
+        freeShippingClaim:
+          type: string
+          maxLength: 255
+        logoUrl:
+          type: string
+          maxLength: 255
+        stampUrl:
+          type: string
+          maxLength: 255
+        letterhead:
+          type: string
+          maxLength: 20000
+      required:
+      - name
+      - publisher
+      additionalProperties: false
+    QuoteSubmission:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        company:
+          type: string
+          maxLength: 255
+        phone:
+          type: string
+          maxLength: 255
+        message:
+          type: string
+          maxLength: 20000
+        subject:
+          type: string
+          maxLength: 255
+        reference:
+          type: string
+          maxLength: 255
+        address:
+          type: string
+          maxLength: 255
+        attention:
+          type: string
+          maxLength: 255
+        jobTitle:
+          type: string
+          maxLength: 255
+        deliveryPlace:
+          type: string
+          maxLength: 255
+        deliveryDelay:
+          type: string
+          maxLength: 255
+        paymentTerms:
+          type: string
+          maxLength: 255
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteRequestItem'
+          maxItems: 100
+      required:
+      - name
+      - email
+      additionalProperties: false
+    QuoteDraft:
+      type: object
+      properties:
+        updatedAt:
+          type: string
+          format: date-time
+          description: Dernier enregistrement (lecture seule).
+        company:
+          type: string
+          maxLength: 255
+        name:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 255
+        subject:
+          type: string
+          maxLength: 255
+        reference:
+          type: string
+          maxLength: 255
+        address:
+          type: string
+          maxLength: 255
+        attention:
+          type: string
+          maxLength: 255
+        jobTitle:
+          type: string
+          maxLength: 255
+        deliveryPlace:
+          type: string
+          maxLength: 255
+        deliveryDelay:
+          type: string
+          maxLength: 255
+        paymentTerms:
+          type: string
+          maxLength: 255
+        message:
+          type: string
+          maxLength: 20000
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteRequestItem'
+          maxItems: 100
+      additionalProperties: false
     QuoteRequestItem:
       type: object
       properties:
@@ -15220,6 +17810,613 @@ components:
       - items
       - page
       additionalProperties: false
+    CmsHeroCard:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        cardKey:
+          type: string
+          maxLength: 255
+        placement:
+          type: string
+          enum:
+          - hero
+          - promo
+          - side
+          - wide
+          - floating
+          - shortcut
+          description: "Emplacement sur l'accueil : `hero` carrousel (par défaut), `promo` paire de bannières, `side` bannière verticale de la colonne de gauche, `wide` bannière large, `floating` bouton fixe à droite ou `shortcut` raccourci de la deuxième section."
+        eyebrow:
+          $ref: '#/components/schemas/LocalizedText'
+        title:
+          $ref: '#/components/schemas/LocalizedText'
+        text:
+          $ref: '#/components/schemas/LocalizedText'
+        cta:
+          $ref: '#/components/schemas/LocalizedText'
+        imageUrl:
+          type: string
+          maxLength: 255
+        link:
+          type: string
+          maxLength: 255
+        bgColor:
+          type: string
+          maxLength: 255
+        textColor:
+          type: string
+          maxLength: 255
+        sortOrder:
+          type: integer
+          format: int64
+          minimum: 0
+        published:
+          type: boolean
+      required:
+      - id
+      - createdAt
+      - updatedAt
+      - title
+      - imageUrl
+      additionalProperties: false
+    CmsHeroCardInput:
+      type: object
+      properties:
+        cardKey:
+          type: string
+          maxLength: 255
+        placement:
+          type: string
+          enum:
+          - hero
+          - promo
+          - side
+          - wide
+          - floating
+          - shortcut
+          description: "Emplacement sur l'accueil : `hero` carrousel (par défaut), `promo` paire de bannières, `side` bannière verticale de la colonne de gauche, `wide` bannière large, `floating` bouton fixe à droite ou `shortcut` raccourci de la deuxième section."
+        eyebrow:
+          $ref: '#/components/schemas/LocalizedText'
+        title:
+          $ref: '#/components/schemas/LocalizedText'
+        text:
+          $ref: '#/components/schemas/LocalizedText'
+        cta:
+          $ref: '#/components/schemas/LocalizedText'
+        imageUrl:
+          type: string
+          maxLength: 255
+        link:
+          type: string
+          maxLength: 255
+        bgColor:
+          type: string
+          maxLength: 255
+        textColor:
+          type: string
+          maxLength: 255
+        sortOrder:
+          type: integer
+          format: int64
+          minimum: 0
+        published:
+          type: boolean
+      required:
+      - title
+      - imageUrl
+      additionalProperties: false
+    CmsHeroCardPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CmsHeroCard'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+      required:
+      - items
+      - page
+      additionalProperties: false
+    CmsHomePartner:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+          maxLength: 255
+        logoUrl:
+          type: string
+          maxLength: 255
+        link:
+          type: string
+          maxLength: 255
+        sortOrder:
+          type: integer
+          format: int64
+          minimum: 0
+        published:
+          type: boolean
+      required:
+      - id
+      - createdAt
+      - updatedAt
+      - name
+      - logoUrl
+      additionalProperties: false
+    CmsHomePartnerInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        logoUrl:
+          type: string
+          maxLength: 255
+        link:
+          type: string
+          maxLength: 255
+        sortOrder:
+          type: integer
+          format: int64
+          minimum: 0
+        published:
+          type: boolean
+      required:
+      - name
+      - logoUrl
+      additionalProperties: false
+    CmsHomePartnerPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CmsHomePartner'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+      required:
+      - items
+      - page
+      additionalProperties: false
+    CmsOffer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        productId:
+          type: string
+          format: uuid
+        placement:
+          type: string
+          enum:
+          - week
+          - deal
+          description: '`week` : offre de la semaine (colonne de gauche, une seule affichée) ; `deal` : bonnes affaires.'
+        compareAtPrice:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Prix de référence barré, en XOF. Affiché seulement s'il dépasse le prix du produit.
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        sortOrder:
+          type: integer
+          format: int64
+          minimum: 0
+        published:
+          type: boolean
+      required:
+      - id
+      - createdAt
+      - updatedAt
+      - productId
+      - placement
+      - endsAt
+      additionalProperties: false
+    CmsOfferInput:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        placement:
+          type: string
+          enum:
+          - week
+          - deal
+          description: '`week` : offre de la semaine (colonne de gauche, une seule affichée) ; `deal` : bonnes affaires.'
+        compareAtPrice:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Prix de référence barré, en XOF. Affiché seulement s'il dépasse le prix du produit.
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        sortOrder:
+          type: integer
+          format: int64
+          minimum: 0
+        published:
+          type: boolean
+      required:
+      - productId
+      - placement
+      - endsAt
+      additionalProperties: false
+    CmsOfferPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CmsOffer'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+      required:
+      - items
+      - page
+      additionalProperties: false
+    ImageUpload:
+      type: object
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 200
+        dataBase64:
+          type: string
+          maxLength: 7500000
+          description: Contenu de l'image en base64 (5 Mo au maximum avant encodage). Le format est vérifié sur le contenu.
+      required:
+      - filename
+      - dataBase64
+      additionalProperties: false
+    ImageUploaded:
+      type: object
+      properties:
+        url:
+          type: string
+      required:
+      - url
+      additionalProperties: false
+    CmsQuoteImage:
+      type: object
+      properties:
+        url:
+          type: string
+          maxLength: 2000
+        caption:
+          type: string
+          maxLength: 255
+      required:
+      - url
+      additionalProperties: false
+    MyQuoteImage:
+      type: object
+      properties:
+        url:
+          type: string
+        caption:
+          type: string
+      required:
+      - url
+      additionalProperties: false
+    CmsQuoteLine:
+      type: object
+      properties:
+        reference:
+          type: string
+          maxLength: 255
+        name:
+          type: string
+          maxLength: 255
+        quantity:
+          type: integer
+          format: int64
+          minimum: 1
+        unitPrice:
+          type: integer
+          format: int64
+          minimum: 0
+        discountPct:
+          type: number
+          minimum: 0
+          maximum: 100
+        image:
+          type: string
+          maxLength: 2000
+        leadTime:
+          type: string
+          maxLength: 255
+        note:
+          type: string
+          maxLength: 1000
+        internal:
+          type: string
+          maxLength: 1000
+        optional:
+          type: boolean
+        custom:
+          type: boolean
+        productId:
+          type: string
+          format: uuid
+      required:
+      - reference
+      - quantity
+      additionalProperties: false
+    CmsQuoteResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        requestId:
+          type: string
+          format: uuid
+        number:
+          type: string
+          maxLength: 255
+        status:
+          type: string
+          enum:
+          - draft
+          - sent
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/CmsQuoteLine'
+        discountPct:
+          type: number
+          minimum: 0
+          maximum: 100
+        shipping:
+          type: integer
+          format: int64
+          minimum: 0
+        vatRate:
+          type: number
+          minimum: 0
+          maximum: 100
+        version:
+          type: string
+          maxLength: 255
+        incoterm:
+          type: string
+          maxLength: 255
+        correspondent:
+          type: string
+          maxLength: 255
+        other:
+          type: integer
+          format: int64
+          minimum: 0
+        acompte:
+          type: integer
+          format: int64
+          minimum: 0
+        annexes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CmsQuoteImage'
+        validUntil:
+          type: string
+          format: date-time
+        deliveryPlace:
+          type: string
+          maxLength: 255
+        deliveryDelay:
+          type: string
+          maxLength: 255
+        paymentMethods:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotePaymentMethodKind'
+          uniqueItems: true
+          description: Moyens de paiement proposés au client pour CE devis ; vide = paiement en ligne non proposé.
+        amountDue:
+          type: string
+          enum:
+          - deposit
+          - total
+          description: Ce que le client paie en ligne ; `deposit` = l'acompte (le total s'il n'y a pas d'acompte).
+        paymentTerms:
+          type: string
+          maxLength: 255
+        intro:
+          type: string
+          maxLength: 20000
+        internalNote:
+          type: string
+          maxLength: 20000
+        followUpAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time
+        subtotal:
+          type: integer
+          format: int64
+          minimum: 0
+        discountAmount:
+          type: integer
+          format: int64
+          minimum: 0
+        vatAmount:
+          type: integer
+          format: int64
+          minimum: 0
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - id
+      - createdAt
+      - updatedAt
+      - requestId
+      - status
+      additionalProperties: false
+    CmsQuoteResponseInput:
+      type: object
+      properties:
+        requestId:
+          type: string
+          format: uuid
+        number:
+          type: string
+          maxLength: 255
+        status:
+          type: string
+          enum:
+          - draft
+          - sent
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/CmsQuoteLine'
+        discountPct:
+          type: number
+          minimum: 0
+          maximum: 100
+        shipping:
+          type: integer
+          format: int64
+          minimum: 0
+        vatRate:
+          type: number
+          minimum: 0
+          maximum: 100
+        version:
+          type: string
+          maxLength: 255
+        incoterm:
+          type: string
+          maxLength: 255
+        correspondent:
+          type: string
+          maxLength: 255
+        other:
+          type: integer
+          format: int64
+          minimum: 0
+        acompte:
+          type: integer
+          format: int64
+          minimum: 0
+        annexes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CmsQuoteImage'
+        validUntil:
+          type: string
+          format: date-time
+        deliveryPlace:
+          type: string
+          maxLength: 255
+        deliveryDelay:
+          type: string
+          maxLength: 255
+        paymentMethods:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuotePaymentMethodKind'
+          uniqueItems: true
+          description: Moyens de paiement proposés au client pour CE devis ; vide = paiement en ligne non proposé.
+        amountDue:
+          type: string
+          enum:
+          - deposit
+          - total
+          description: Ce que le client paie en ligne ; `deposit` = l'acompte (le total s'il n'y a pas d'acompte).
+        paymentTerms:
+          type: string
+          maxLength: 255
+        intro:
+          type: string
+          maxLength: 20000
+        internalNote:
+          type: string
+          maxLength: 20000
+        followUpAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time
+        subtotal:
+          type: integer
+          format: int64
+          minimum: 0
+        discountAmount:
+          type: integer
+          format: int64
+          minimum: 0
+        vatAmount:
+          type: integer
+          format: int64
+          minimum: 0
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - requestId
+      - status
+      additionalProperties: false
+    CmsQuoteResponsePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CmsQuoteResponse'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+      required:
+      - items
+      - page
+      additionalProperties: false
     CmsPage:
       type: object
       properties:
@@ -15245,6 +18442,10 @@ components:
           $ref: '#/components/schemas/LocalizedText'
         body:
           $ref: '#/components/schemas/LocalizedText'
+        imageUrl:
+          type: string
+          maxLength: 255
+          description: Image facultative (adresse d'un fichier envoyé ou URL). Pour la page `about`, affichée à côté de l'aperçu « Notre histoire » de l'accueil.
         published:
           type: boolean
       required:
@@ -15272,6 +18473,10 @@ components:
           $ref: '#/components/schemas/LocalizedText'
         body:
           $ref: '#/components/schemas/LocalizedText'
+        imageUrl:
+          type: string
+          maxLength: 255
+          description: Image facultative (adresse d'un fichier envoyé ou URL). Pour la page `about`, affichée à côté de l'aperçu « Notre histoire » de l'accueil.
       required:
       - slug
       - kind
@@ -16042,57 +19247,6 @@ components:
       - items
       - page
       additionalProperties: false
-    CmsQuoteRequest:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-        name:
-          type: string
-          maxLength: 255
-        email:
-          type: string
-          format: email
-          maxLength: 254
-        company:
-          type: string
-          maxLength: 255
-        phone:
-          type: string
-          maxLength: 255
-        message:
-          type: string
-          maxLength: 20000
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/QuoteRequestItem'
-          maxItems: 100
-        status:
-          type: string
-          enum:
-          - new
-          - in_progress
-          - quoted
-          - closed
-        note:
-          type: string
-          maxLength: 20000
-      required:
-      - id
-      - createdAt
-      - updatedAt
-      - name
-      - email
-      - status
-      additionalProperties: false
     CmsQuoteRequestUpdate:
       type: object
       properties:
@@ -16122,64 +19276,6 @@ components:
       - items
       - page
       additionalProperties: false
-    CmsSiteSettings:
-      type: object
-      properties:
-        name:
-          type: string
-          maxLength: 255
-        publisher:
-          type: string
-          maxLength: 255
-        phone:
-          type: string
-          maxLength: 255
-        email:
-          type: string
-          format: email
-          maxLength: 254
-        address:
-          type: string
-          maxLength: 255
-        linkedinUrl:
-          type: string
-          format: uri
-          maxLength: 2000
-        facebookUrl:
-          type: string
-          format: uri
-          maxLength: 2000
-        youtubeUrl:
-          type: string
-          format: uri
-          maxLength: 2000
-        reviewsUrl:
-          type: string
-          format: uri
-          maxLength: 2000
-        regionalCountry:
-          type: string
-          maxLength: 255
-        regionalUrl:
-          type: string
-          format: uri
-          maxLength: 2000
-        crossReferencesClaim:
-          type: string
-          maxLength: 255
-        stockValueClaim:
-          type: string
-          maxLength: 255
-        foundedYear:
-          type: string
-          maxLength: 255
-        freeShippingClaim:
-          type: string
-          maxLength: 255
-      required:
-      - name
-      - publisher
-      additionalProperties: false
     CmsCommerceSettings:
       type: object
       properties:
@@ -16206,6 +19302,233 @@ components:
         defaultZone:
           type: string
           maxLength: 255
+      additionalProperties: false
+    CmsHomeSettings:
+      type: object
+      properties:
+        sectorsEyebrow:
+          $ref: '#/components/schemas/LocalizedText'
+        sectorsTitle:
+          $ref: '#/components/schemas/LocalizedText'
+        sectorsText:
+          $ref: '#/components/schemas/LocalizedText'
+        couponCode:
+          type: string
+          maxLength: 64
+          description: Code promo affiché dans le bandeau de l'accueil ; le bandeau est masqué si le code n'est pas actif.
+        couponTitle:
+          $ref: '#/components/schemas/LocalizedText'
+        couponText:
+          $ref: '#/components/schemas/LocalizedText'
+        spotlightCategory:
+          type: string
+          maxLength: 255
+          description: Slug de la catégorie dont les produits sont présentés en bas de l'accueil.
+      additionalProperties: false
+    WebImage:
+      type: object
+      properties:
+        url:
+          type: string
+          description: Adresse de la vignette servie par la source (https).
+        title:
+          type: string
+        pageUrl:
+          type: string
+          description: Page d'origine de la photo.
+        site:
+          type: string
+      required:
+      - url
+      additionalProperties: false
+    WebImageResult:
+      type: object
+      properties:
+        query:
+          type: string
+        source:
+          type: string
+        status:
+          type: string
+          enum:
+          - ok
+          - unavailable
+          - budget
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebImage'
+        remaining:
+          type: integer
+          format: int32
+          minimum: 0
+      required:
+      - query
+      - source
+      - status
+      - images
+      - remaining
+      additionalProperties: false
+    WebSearchHit:
+      type: object
+      properties:
+        title:
+          type: string
+        url:
+          type: string
+        description:
+          type: string
+        image:
+          type: string
+          description: Vignette proposée par la source, à afficher telle quelle (jamais téléchargée ni conservée).
+        site:
+          type: string
+          description: Nom du site d'origine, à afficher au visiteur à la place du prix.
+        snippets:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+          description: Extraits supplémentaires de la page, pour la fiche détaillée.
+        brand:
+          type: string
+        reference:
+          type: string
+      required:
+      - title
+      additionalProperties: false
+    WebSearchResult:
+      type: object
+      properties:
+        query:
+          type: string
+        source:
+          type: string
+          description: Nom de la source interrogée, à afficher au visiteur.
+        status:
+          type: string
+          enum:
+          - ok
+          - unavailable
+          - budget
+          description: 'ok : résultats ci-dessous. unavailable : la source n''a pas répondu. budget : budget de la source épuisé pour la période.'
+        hits:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebSearchHit'
+        remaining:
+          type: integer
+          format: int32
+          minimum: 0
+          description: Recherches web restantes aujourd'hui pour ce visiteur.
+      required:
+      - query
+      - source
+      - status
+      - hits
+      - remaining
+      additionalProperties: false
+    PublicHeroCard:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+        placement:
+          type: string
+          enum:
+          - hero
+          - promo
+          - side
+          - wide
+          - floating
+          - shortcut
+        eyebrow:
+          type: string
+        title:
+          type: string
+        text:
+          type: string
+        cta:
+          type: string
+        imageUrl:
+          type: string
+        link:
+          type: string
+        bgColor:
+          type: string
+        textColor:
+          type: string
+      required:
+      - id
+      - title
+      - imageUrl
+      additionalProperties: false
+    PublicHomePartner:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        logoUrl:
+          type: string
+        link:
+          type: string
+      required:
+      - id
+      - name
+      - logoUrl
+      additionalProperties: false
+    PublicOffer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        placement:
+          type: string
+          enum:
+          - week
+          - deal
+        compareAtPrice:
+          type: integer
+          format: int64
+          description: Prix de référence barré, en XOF.
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - productId
+      - placement
+      - endsAt
+      additionalProperties: false
+    ReviewRating:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        average:
+          type: number
+          description: Moyenne des notes publiées, arrondie au dixième.
+        count:
+          type: integer
+          format: int64
+      required:
+      - productId
+      - average
+      - count
       additionalProperties: false
     PublicFaqItem:
       type: object
@@ -16237,6 +19560,9 @@ components:
         body:
           type: string
           description: Markdown.
+        imageUrl:
+          type: string
+          description: Image facultative de la page (vide si aucune).
         updatedAt:
           type: string
           format: date-time
@@ -16456,34 +19782,6 @@ components:
           type: string
           maxLength: 10
       required:
-      - email
-      additionalProperties: false
-    QuoteSubmission:
-      type: object
-      properties:
-        name:
-          type: string
-          maxLength: 255
-        email:
-          type: string
-          format: email
-          maxLength: 254
-        company:
-          type: string
-          maxLength: 255
-        phone:
-          type: string
-          maxLength: 255
-        message:
-          type: string
-          maxLength: 20000
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/QuoteRequestItem'
-          maxItems: 100
-      required:
-      - name
       - email
       additionalProperties: false
     PromoCheckRequest:
@@ -17599,6 +20897,11 @@ components:
           - string
           - 'null'
           format: uuid
+        imageUrl:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
         depth:
           type: integer
           format: int32
@@ -17982,6 +21285,9 @@ components:
           format: uuid
         sku:
           type: string
+        slug:
+          type: string
+          description: Adresse lisible de la fiche (figée à la publication) ; le site l'utilise dans /produit/{slug}.
         name:
           type: string
         brand:
@@ -18171,6 +21477,19 @@ components:
       - hits
       - facets
       - page
+      additionalProperties: false
+    OAuthProviders:
+      type: object
+      description: Fournisseurs disponibles. Un fournisseur absent de la liste n'est pas configuré sur ce déploiement.
+      properties:
+        providers:
+          type: array
+          items:
+            type: string
+            enum:
+            - google
+      required:
+      - providers
       additionalProperties: false
     Suggestion:
       type: object
@@ -19311,6 +22630,9 @@ components:
           type: string
         country:
           $ref: '#/components/schemas/CountryCode'
+        jobTitle:
+          type: string
+          description: Fonction de la personne dans l'entreprise (vide si non renseignée).
         status:
           type: string
           enum:
@@ -19382,6 +22704,23 @@ components:
         createdAt:
           type: string
           format: date-time
+        avatarUpdatedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Date de la photo de profil (null = aucune). Sert aussi de clé de cache.
+        coverUpdatedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Date de l'image de couverture (null = aucune).
+        loginEmailAlerts:
+          type: boolean
+          description: E-mail envoyé à chaque connexion. Les ALERTES de sécurité (mot de passe modifié, double
+            authentification, sessions révoquées, nouvel appareil) ne sont jamais désactivables et ne dépendent
+            pas de ce réglage.
       required:
       - id
       - email
@@ -19395,8 +22734,216 @@ components:
       - company
       - proConditionsActive
       - createdAt
+      - loginEmailAlerts
       additionalProperties: false
       x-status: validated
+    LoginAlertsPreference:
+      type: object
+      description: >-
+        Réglage des e-mails de connexion. SÉPARÉ des préférences d'interface, qui sont remplacées en bloc,
+        car un réglage de sécurité ne doit pas changer par effet de bord.
+      additionalProperties: false
+      required:
+      - enabled
+      properties:
+        enabled:
+          type: boolean
+    GeoLocation:
+      type: object
+      description: "Position APPROXIMATIVE déduite de l'adresse IP (souvent la ville de l'opérateur). Source : DB-IP (CC BY 4.0)."
+      properties:
+        city:
+          type: string
+        region:
+          type: string
+        countryCode:
+          type: string
+        country:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+      required:
+      - city
+      - region
+      - countryCode
+      - country
+      - latitude
+      - longitude
+      additionalProperties: false
+    DeviceInfo:
+      type: object
+      description: Appareil déduit de l'en-tête User-Agent (approximatif).
+      properties:
+        browser:
+          type: string
+        os:
+          type: string
+        kind:
+          type: string
+          enum:
+          - desktop
+          - mobile
+          - tablet
+          - unknown
+      required:
+      - browser
+      - os
+      - kind
+      additionalProperties: false
+    MySession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        current:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+        ip:
+          type: string
+        device:
+          $ref: '#/components/schemas/DeviceInfo'
+        location:
+          anyOf:
+          - $ref: '#/components/schemas/GeoLocation'
+          - type: 'null'
+      required:
+      - id
+      - current
+      - createdAt
+      - lastSeenAt
+      - ip
+      - device
+      - location
+      additionalProperties: false
+    MySessionList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MySession'
+      required:
+      - items
+      additionalProperties: false
+    RevokedCount:
+      type: object
+      properties:
+        revoked:
+          type: integer
+          format: int32
+      required:
+      - revoked
+      additionalProperties: false
+    LoginEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+        ip:
+          type: string
+        device:
+          $ref: '#/components/schemas/DeviceInfo'
+        location:
+          anyOf:
+          - $ref: '#/components/schemas/GeoLocation'
+          - type: 'null'
+        method:
+          type: string
+          enum:
+          - password
+          - google
+        newDevice:
+          type: boolean
+      required:
+      - id
+      - at
+      - ip
+      - device
+      - location
+      - method
+      - newDevice
+      additionalProperties: false
+    LoginEventPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoginEvent'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+      required:
+      - items
+      - page
+      additionalProperties: false
+    SecureAccountRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 16
+          maxLength: 128
+      required:
+      - token
+      additionalProperties: false
+    MyImage:
+      type: object
+      properties:
+        contentType:
+          type: string
+          enum:
+          - image/png
+          - image/jpeg
+          - image/webp
+        data:
+          type: string
+          format: byte
+          description: Contenu de l'image, en base64.
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - contentType
+      - data
+      - updatedAt
+      additionalProperties: false
+    MyImageUpload:
+      type: object
+      properties:
+        data:
+          type: string
+          format: byte
+          maxLength: 819200
+          description: Contenu de l'image en base64 (600 Kio au plus une fois décodé).
+      required:
+      - data
+      additionalProperties: false
+    MyImageSaved:
+      type: object
+      properties:
+        contentType:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - contentType
+      - updatedAt
+      additionalProperties: false
     MeUpdate:
       type: object
       properties:
@@ -19581,6 +23128,41 @@ components:
       - code
       additionalProperties: false
       x-status: validated
+    Preferences:
+      type: object
+      description: Préférences d'interface du compte, synchronisées entre appareils. Chaque section a ses propres valeurs par défaut.
+      additionalProperties: false
+      required:
+      - guide
+      properties:
+        guide:
+          $ref: '#/components/schemas/GuidePreferences'
+    GuidePreferences:
+      type: object
+      description: Guide visuel (visites guidées). `seen` liste les identifiants des visites déjà faites (au plus 200).
+      additionalProperties: false
+      required:
+      - enabled
+      - animations
+      - seen
+      properties:
+        enabled:
+          type: boolean
+          default: true
+        animations:
+          type: string
+          enum:
+          - auto
+          - 'off'
+          default: auto
+        seen:
+          type: array
+          maxItems: 200
+          uniqueItems: true
+          items:
+            type: string
+            maxLength: 64
+            pattern: ^[a-z0-9-]+$
     ConsentInput:
       type: object
       properties:
@@ -20008,6 +23590,195 @@ components:
       - twoFactorEnabled
       additionalProperties: false
       x-status: validated
+    NotificationTemplate:
+      type: object
+      description: Texte d'un e-mail pour UNE clé et UNE langue. L'identité est le couple (key, locale).
+      properties:
+        key:
+          type: string
+          description: '« domaine.message », suivi de « #variante » quand un même événement mérite deux messages.'
+          maxLength: 120
+        locale:
+          $ref: '#/components/schemas/Locale'
+        subject:
+          type: string
+          maxLength: 200
+        preheader:
+          type: string
+          description: Ligne d'aperçu affichée à côté de l'objet par les clients de messagerie.
+          maxLength: 200
+        title:
+          type: string
+          maxLength: 200
+        paragraphs:
+          type: array
+          items:
+            type: string
+            maxLength: 2000
+          maxItems: 10
+        ctaLabel:
+          type: string
+          description: Libellé du bouton. Vide = aucun bouton.
+          maxLength: 80
+        ctaPath:
+          type: string
+          description: >-
+            Chemin ajouté à l'URL de base, marqueurs compris (« /verify-email?token={token} »). Doit commencer
+            par « / » : la base vient de la configuration, jamais du contenu.
+          maxLength: 300
+        ctaBase:
+          type: string
+          description: Base du lien. Un lien destiné au personnel ne doit pas pointer vers le site public.
+          enum:
+          - site
+          - backoffice
+        note:
+          type: string
+          maxLength: 1000
+        rowFields:
+          type: array
+          description: 'Lignes du tableau de détails, sous la forme « champ:Libellé ».'
+          items:
+            type: string
+            maxLength: 120
+          maxItems: 10
+        updatedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      required:
+      - key
+      - locale
+      - subject
+      - preheader
+      - title
+      - paragraphs
+      - ctaLabel
+      - ctaPath
+      - ctaBase
+      - note
+      - rowFields
+      additionalProperties: false
+      x-status: validated
+    NotificationTemplateInput:
+      type: object
+      description: >-
+        Contenu soumis par le backoffice. `updatedAt` n'est pas accepté : la base horodate elle-même.
+      properties:
+        key:
+          type: string
+          maxLength: 120
+        locale:
+          $ref: '#/components/schemas/Locale'
+        subject:
+          type: string
+          maxLength: 200
+        preheader:
+          type: string
+          maxLength: 200
+        title:
+          type: string
+          maxLength: 200
+        paragraphs:
+          type: array
+          items:
+            type: string
+            maxLength: 2000
+          maxItems: 10
+        ctaLabel:
+          type: string
+          maxLength: 80
+        ctaPath:
+          type: string
+          maxLength: 300
+        ctaBase:
+          type: string
+          enum:
+          - site
+          - backoffice
+        note:
+          type: string
+          maxLength: 1000
+        rowFields:
+          type: array
+          items:
+            type: string
+            maxLength: 120
+          maxItems: 10
+      required:
+      - key
+      - locale
+      - subject
+      additionalProperties: false
+      x-status: validated
+    NotificationTemplatePreview:
+      type: object
+      description: Rendu d'un brouillon, avec des valeurs d'exemple. Rien n'est enregistré, rien n'est envoyé.
+      properties:
+        subject:
+          type: string
+        html:
+          type: string
+        text:
+          type: string
+          description: Version texte, exigée par les filtres anti-pourriel et les lecteurs en mode texte.
+        unknownFields:
+          type: array
+          description: Marqueurs cités par le gabarit que l'événement ne fournit pas ; ils seront effacés au rendu.
+          items:
+            type: string
+        knownFields:
+          type: array
+          description: >-
+            Marqueurs que l'événement de cette clé peut fournir. Sans cette liste, la personne qui rédige
+            devrait deviner les noms de champs du contrat.
+          items:
+            type: string
+      required:
+      - subject
+      - html
+      - text
+      - unknownFields
+      - knownFields
+      additionalProperties: false
+      x-status: validated
+    Suppression:
+      type: object
+      description: Adresse à laquelle plus aucun e-mail ne part, pas même une alerte de sécurité.
+      properties:
+        email:
+          type: string
+          format: email
+        reason:
+          type: string
+          enum:
+          - bounce
+          - complaint
+          - manual
+        detail:
+          type: string
+          description: Diagnostic du fournisseur d'envoi. Décrit le refus, jamais le contenu du message.
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - email
+      - reason
+      - detail
+      - createdAt
+      additionalProperties: false
+      x-status: validated
+    SuppressionUnblocked:
+      type: object
+      properties:
+        removed:
+          type: boolean
+          description: false = l'adresse n'était pas bloquée ; la demande reste un succès.
+      required:
+      - removed
+      additionalProperties: false
+      x-status: validated
     Role:
       type: object
       properties:
@@ -20267,6 +24038,11 @@ components:
           anyOf:
           - $ref: '#/components/schemas/LocalizedText'
           - type: 'null'
+        imageUrl:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
         depth:
           type: integer
           format: int32
@@ -20305,6 +24081,11 @@ components:
           anyOf:
           - $ref: '#/components/schemas/LocalizedText'
           - type: 'null'
+        imageUrl:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
       required:
       - slug
       - name

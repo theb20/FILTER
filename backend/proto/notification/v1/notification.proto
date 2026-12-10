@@ -23,23 +23,43 @@ enum SubscriberStatus {
   SUBSCRIBER_STATUS_UNSUBSCRIBED = 3;
 }
 
+// Template est le contenu RÉDACTIONNEL d'un e-mail, pour UNE clé et UNE langue. Il vit en base : corriger une
+// tournure ou traduire un message ne demande aucun déploiement.
+//
+// L'identité est le couple (key, locale) — il n'y a pas d'identifiant technique. La clé est imposée par la
+// table des règles du service notification : on ne crée pas une clé libre, et on n'en supprime aucune, sans
+// quoi la règle qui la cite n'aurait plus de message à envoyer.
 message Template {
-  string id = 1;
-  string key = 2;
-  Channel channel = 3;
-  string locale = 4;
-  optional string subject = 5;
-  string body = 6;
-  int32 version = 7;
-  google.protobuf.Timestamp created_at = 8;
-  google.protobuf.Timestamp updated_at = 9;
+  // « domaine.message », éventuellement suivi de « #variante » quand un même événement mérite deux messages
+  // (« account.two_factor_changed#false »).
+  string key = 1;
+  string locale = 2;
+  string subject = 3;
+  // Ligne d'aperçu affichée par les clients de messagerie à côté de l'objet.
+  string preheader = 4;
+  string title = 5;
+  repeated string paragraphs = 6;
+  // Libellé du bouton. Vide = aucun bouton.
+  string cta_label = 7;
+  // Chemin ajouté à l'URL de base, marqueurs compris (« /verify-email?token={token} »). La BASE vient de la
+  // configuration du service, JAMAIS d'un événement : une URL fournie par un événement serait un vecteur
+  // d'hameçonnage.
+  string cta_path = 8;
+  // « site » ou « backoffice » : un lien d'invitation du personnel ne doit pas pointer vers le site public.
+  string cta_base = 9;
+  string note = 10;
+  // Lignes du tableau de détails, dans cet ordre, sous la forme « champ:Libellé ». Le champ est lu dans
+  // l'événement ; absent ou vide, la ligne n'est pas affichée.
+  repeated string row_fields = 11;
+  google.protobuf.Timestamp updated_at = 12;
 }
 
 message ListTemplatesRequest {
   common.v1.PageRequest page = 1;
-  string query = 2;
-  optional string key = 3;
-  optional string locale = 4;
+  // Filtre sur la langue (« fr ») ; vide = toutes.
+  optional string locale = 2;
+  // Filtre sur le début de la clé (« account. ») ; vide = toutes.
+  optional string key_prefix = 3;
 }
 
 message ListTemplatesResponse {
@@ -47,36 +67,62 @@ message ListTemplatesResponse {
   common.v1.PageResponse page = 2;
 }
 
-message GetTemplateRequest {
-  string id = 1;
-}
-
-message GetTemplateResponse {
+message PutTemplateRequest {
+  // La clé et la langue sont DANS le corps, et non dans un chemin : une clé contient des points et parfois un
+  // « # », qui ne traversent pas proprement un segment d'URL.
   Template template = 1;
 }
 
-message CreateTemplateRequest {
+message PutTemplateResponse {
   Template template = 1;
 }
 
-message CreateTemplateResponse {
+message PreviewTemplateRequest {
+  // Le gabarit À PRÉVISUALISER, tel qu'il est en cours de rédaction : la prévisualisation porte sur le
+  // brouillon, pas sur ce qui est enregistré. Rien n'est écrit en base, et AUCUN e-mail n'est envoyé.
   Template template = 1;
 }
 
-message UpdateTemplateRequest {
-  Template template = 1;
-  string if_match = 2;
+message PreviewTemplateResponse {
+  string subject = 1;
+  string html = 2;
+  string text = 3;
+  // Marqueurs {champ} cités par le gabarit et que l'événement de la règle ne fournit pas : ils seront EFFACÉS
+  // au rendu, et c'est presque toujours une faute de frappe.
+  repeated string unknown_fields = 2001;
+  // Marqueurs que l'événement de cette clé PEUT fournir. Sans cette liste, la personne qui rédige devrait
+  // deviner les noms de champs du contrat.
+  repeated string known_fields = 2002;
 }
 
-message UpdateTemplateResponse {
-  Template template = 1;
+// Suppression est une adresse à laquelle on n'écrira plus JAMAIS : rebond permanent, plainte pour pourriel, ou
+// décision humaine. Elle ne reçoit plus rien, pas même une alerte de sécurité.
+message Suppression {
+  string email = 1;
+  // « bounce », « complaint » ou « manual ».
+  string reason = 2;
+  // Diagnostic du fournisseur d'envoi. Décrit le refus, jamais le contenu du message.
+  string detail = 3;
+  google.protobuf.Timestamp created_at = 4;
 }
 
-message DeleteTemplateRequest {
-  string id = 1;
+message ListSuppressionsRequest {
+  common.v1.PageRequest page = 1;
 }
 
-message DeleteTemplateResponse {}
+message ListSuppressionsResponse {
+  repeated Suppression items = 1;
+  common.v1.PageResponse page = 2;
+}
+
+message UnblockRequest {
+  string email = 1;
+}
+
+message UnblockResponse {
+  // false = l'adresse n'était pas bloquée (la demande reste un succès).
+  bool removed = 1;
+}
 
 message SendRequest {
   string template_key = 1;
@@ -163,16 +209,21 @@ message ExportSubscribersResponse {
 
 // E-mails/SMS transactionnels, newsletter (double opt-in), modèles multilingues, liste de suppression.
 service NotificationService {
-  // Lister : Templates.
+  // VALIDÉ et implémenté : contenu des e-mails et liste de blocage.
+  //
+  // Lister les gabarits, contenu compris : une vingtaine de clés × trois langues, tout tient dans une page.
   rpc ListTemplates(ListTemplatesRequest) returns (ListTemplatesResponse);
-  // Lire : Template.
-  rpc GetTemplate(GetTemplateRequest) returns (GetTemplateResponse);
-  // Créer : Template (`id` ignoré).
-  rpc CreateTemplate(CreateTemplateRequest) returns (CreateTemplateResponse);
-  // Modifier : Template (concurrence optimiste via `if_match`).
-  rpc UpdateTemplate(UpdateTemplateRequest) returns (UpdateTemplateResponse);
-  // Supprimer : Template.
-  rpc DeleteTemplate(DeleteTemplateRequest) returns (DeleteTemplateResponse);
+  // Créer OU remplacer le gabarit d'un couple (clé, langue). Il n'y a pas de création séparée : l'ensemble des
+  // clés est imposé par la table des règles.
+  rpc PutTemplate(PutTemplateRequest) returns (PutTemplateResponse);
+  // Rendre un gabarit SANS rien enregistrer et sans envoyer : relire un e-mail avant de le livrer.
+  rpc PreviewTemplate(PreviewTemplateRequest) returns (PreviewTemplateResponse);
+  // Adresses définitivement bloquées.
+  rpc ListSuppressions(ListSuppressionsRequest) returns (ListSuppressionsResponse);
+  // Rendre une adresse joignable : seul recours quand un blocage est survenu à tort.
+  rpc Unblock(UnblockRequest) returns (UnblockResponse);
+
+  // BROUILLON : rien de ce qui suit n'est implémenté (aucun producteur n'existe encore).
   // Idempotent. Refus si le destinataire est dans la liste de suppression (sauf messages transactionnels obligatoires).
   rpc Send(SendRequest) returns (SendResponse);
   // Pagination PAR CURSEUR (journal).

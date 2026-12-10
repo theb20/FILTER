@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useSite } from "../store/siteStore.js";
 import CmsPage from "../components/CmsPage.jsx";
 import { fetchPage } from "../lib/content.js";
 import { useAsync } from "../lib/catalog.js";
 import { useI18n } from "../i18n/i18nContext.js";
+import { textExcerpt, useSeo } from "../lib/seo.js";
 import {
   Shield,
   Cookie,
@@ -39,11 +40,11 @@ const PolicySection = ({
   children,
 }) => {
   const colorClasses = {
-    blue: "bg-blue-50 text-blue-700 border-blue-200",
+    blue: "bg-info text-link border-mist",
     green: "bg-green-50 text-green-700 border-green-200",
     red: "bg-red-50 text-red-700 border-red-200",
-    purple: "bg-purple-50 text-purple-700 border-purple-200",
-    indigo: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    purple: "bg-night/5 text-night border-mist",
+    indigo: "bg-info text-link border-mist",
   };
 
   return (
@@ -53,7 +54,7 @@ const PolicySection = ({
         className="w-full flex justify-between items-center p-6 hover:bg-gray-50 transition-colors group"
       >
         <div className="flex items-center gap-4 flex-1 text-left">
-          <div className="p-3 bg-gradient-to-br from-amber-500 to-orange-600 rounded-lg text-white shadow-sm group-hover:shadow-md transition-shadow">
+          <div className="p-3 brand-gradient-night rounded-lg text-white shadow-sm group-hover:shadow-md transition-shadow">
             {icon}
           </div>
           <div className="flex-1">
@@ -83,7 +84,7 @@ const PolicySection = ({
 const InfoCard = ({ icon, title, description }) => (
   <div className="bg-gradient-to-br from-gray-50 to-white border border-gray-200 rounded-lg p-5 hover:shadow-md transition-shadow">
     <div className="flex items-start gap-3">
-      <div className="p-2 bg-amber-100 rounded-lg text-amber-700">
+      <div className="p-2 bg-info rounded-lg text-link">
         {icon}
       </div>
       <div>
@@ -99,9 +100,6 @@ function LegacyPrivacyPage() {
   const SITE = useSite();
   const [expandedSection, setExpandedSection] = useState(null);
 
-  useEffect(() => {
-    document.title = t("meta.privacy");
-  }, [t]);
   const lastUpdated = "17 octobre 2025";
 
   const toggleSection = (id) => {
@@ -114,11 +112,11 @@ function LegacyPrivacyPage() {
         <p className="bg-info px-4 py-2 text-center text-sm" role="note">{t("privacy.notice")}</p>
       )}
       {/* Header Sticky */}
-      <header className="bg-white border-b border-gray-200 sticky lg:top-42 top-15  z-10 backdrop-blur-sm bg-white/95 shadow-sm">
+      <header className="bg-white border-b border-gray-200 sticky top-[137px] lg:top-[150px] z-10 backdrop-blur-sm bg-white/95 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-gradient-to-br from-amber-500 to-orange-600 rounded-xl shadow-lg">
+              <div className="p-2.5 brand-gradient-night rounded-xl shadow-lg">
                 <Shield className="w-6 h-6 text-white" />
               </div>
               <div>
@@ -127,14 +125,14 @@ function LegacyPrivacyPage() {
                 </h1>
                 <p className="text-xs sm:text-sm text-gray-500 flex items-center gap-2 mt-0.5">
                   <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-                  Filter Finder
+                  Expertises Services
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 self-start sm:self-auto">
               <Calendar className="w-4 h-4 text-gray-400" />
               <span className="text-xs text-gray-500">Mis à jour le</span>
-              <span className="px-3 py-1.5 bg-amber-50 text-amber-700 text-xs font-semibold rounded-lg border border-amber-200">
+              <span className="px-3 py-1.5 bg-info text-link text-xs font-semibold rounded-lg border border-mist">
                 {lastUpdated}
               </span>
             </div>
@@ -143,7 +141,7 @@ function LegacyPrivacyPage() {
       </header>
 
       {/* Hero Section */}
-      <section className="relative bg-gradient-to-br from-amber-500 via-orange-500 to-orange-600 text-white overflow-hidden">
+      <section className="relative brand-gradient-night text-white overflow-hidden">
         <div className="absolute inset-0 bg-grid-white/10"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
           <div className="max-w-3xl">
@@ -154,12 +152,12 @@ function LegacyPrivacyPage() {
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold mb-6 leading-tight">
               Votre vie privée est<br />notre priorité absolue
             </h2>
-            <p className="text-base sm:text-lg text-orange-50 leading-relaxed mb-8">
+            <p className="text-base sm:text-lg text-white/85 leading-relaxed mb-8">
               Nous nous engageons à protéger vos données personnelles avec les plus hauts 
               standards de sécurité, de transparence et de conformité réglementaire.
             </p>
             <div className="flex flex-wrap gap-4">
-              <button className="px-6 py-3 bg-white text-orange-600 rounded-lg font-semibold hover:bg-orange-50 transition-colors shadow-lg">
+              <button className="px-6 py-3 btn-brand text-night rounded-lg font-semibold transition-colors shadow-lg">
                 Contactez-nous
               </button>
               <button className="px-6 py-3 bg-white/10 backdrop-blur-sm text-white rounded-lg font-semibold hover:bg-white/20 transition-colors border border-white/30">
@@ -172,12 +170,12 @@ function LegacyPrivacyPage() {
 
       {/* Quick Overview */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 mb-12">
+        <div className="bg-info border border-mist rounded-xl p-6 mb-12">
           <div className="flex items-start gap-3">
-            <Info className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
+            <Info className="w-5 h-5 text-link mt-0.5 flex-shrink-0" />
             <div>
-              <h3 className="font-semibold text-blue-900 mb-2">Résumé en bref</h3>
-              <p className="text-sm text-blue-800 leading-relaxed">
+              <h3 className="font-semibold text-night mb-2">Résumé en bref</h3>
+              <p className="text-sm text-slate leading-relaxed">
                 Cette politique explique comment Filter Finder collecte, utilise et protège vos données personnelles. 
                 Nous respectons strictement le RGPD et ne partageons jamais vos informations sans votre consentement explicite.
               </p>
@@ -221,15 +219,15 @@ function LegacyPrivacyPage() {
                 <h4 className="font-semibold text-gray-900 mb-3">Données d'identification</h4>
                 <ul className="space-y-2 text-gray-700">
                   <li className="flex items-start gap-2">
-                    <ChevronRight className="w-4 h-4 text-amber-500 mt-1 flex-shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-action-dark mt-1 flex-shrink-0" />
                     <span>Nom, prénom et adresse email</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <ChevronRight className="w-4 h-4 text-amber-500 mt-1 flex-shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-action-dark mt-1 flex-shrink-0" />
                     <span>Informations de contact (numéro de téléphone, adresse postale)</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <ChevronRight className="w-4 h-4 text-amber-500 mt-1 flex-shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-action-dark mt-1 flex-shrink-0" />
                     <span>Identifiants de compte et mots de passe chiffrés</span>
                   </li>
                 </ul>
@@ -239,15 +237,15 @@ function LegacyPrivacyPage() {
                 <h4 className="font-semibold text-gray-900 mb-3">Données de navigation</h4>
                 <ul className="space-y-2 text-gray-700">
                   <li className="flex items-start gap-2">
-                    <ChevronRight className="w-4 h-4 text-amber-500 mt-1 flex-shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-action-dark mt-1 flex-shrink-0" />
                     <span>Adresse IP, type de navigateur et système d'exploitation</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <ChevronRight className="w-4 h-4 text-amber-500 mt-1 flex-shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-action-dark mt-1 flex-shrink-0" />
                     <span>Pages visitées, durée des sessions et interactions</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <ChevronRight className="w-4 h-4 text-amber-500 mt-1 flex-shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-action-dark mt-1 flex-shrink-0" />
                     <span>Cookies analytiques et préférences utilisateur</span>
                   </li>
                 </ul>
@@ -290,12 +288,12 @@ function LegacyPrivacyPage() {
                   </ul>
                 </div>
 
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <h5 className="font-semibold text-blue-900 mb-2 flex items-center gap-2">
+                <div className="bg-info border border-mist rounded-lg p-4">
+                  <h5 className="font-semibold text-night mb-2 flex items-center gap-2">
                     <Settings className="w-4 h-4" />
                     Amélioration continue
                   </h5>
-                  <ul className="text-sm text-blue-800 space-y-1">
+                  <ul className="text-sm text-slate space-y-1">
                     <li>• Analyse d'usage et performances</li>
                     <li>• Personnalisation de l'expérience</li>
                     <li>• Prévention de la fraude</li>
@@ -329,21 +327,21 @@ function LegacyPrivacyPage() {
               </p>
 
               <div className="space-y-4">
-                <div className="border-l-4 border-purple-500 pl-4 py-2">
+                <div className="border-l-4 border-action pl-4 py-2">
                   <h5 className="font-semibold text-gray-900 mb-1">Prestataires de services</h5>
                   <p className="text-sm text-gray-600">
                     Hébergement, paiement, livraison - tous soumis à des accords de confidentialité stricts
                   </p>
                 </div>
 
-                <div className="border-l-4 border-purple-500 pl-4 py-2">
+                <div className="border-l-4 border-action pl-4 py-2">
                   <h5 className="font-semibold text-gray-900 mb-1">Obligations légales</h5>
                   <p className="text-sm text-gray-600">
                     Sur demande d'autorités judiciaires ou pour se conformer à la loi
                   </p>
                 </div>
 
-                <div className="border-l-4 border-purple-500 pl-4 py-2">
+                <div className="border-l-4 border-action pl-4 py-2">
                   <h5 className="font-semibold text-gray-900 mb-1">Transferts internationaux</h5>
                   <p className="text-sm text-gray-600">
                     Uniquement vers des pays offrant un niveau de protection adéquat (clauses contractuelles types)
@@ -418,68 +416,68 @@ function LegacyPrivacyPage() {
               </p>
 
               <div className="space-y-3">
-                <div className="flex items-start gap-3 p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
-                  <Download className="w-5 h-5 text-indigo-600 mt-0.5 flex-shrink-0" />
+                <div className="flex items-start gap-3 p-4 bg-info border border-mist rounded-lg">
+                  <Download className="w-5 h-5 text-link mt-0.5 flex-shrink-0" />
                   <div>
-                    <h5 className="font-semibold text-indigo-900 mb-1">Droit d'accès</h5>
-                    <p className="text-sm text-indigo-800">
+                    <h5 className="font-semibold text-night mb-1">Droit d'accès</h5>
+                    <p className="text-sm text-slate">
                       Obtenez une copie de toutes vos données personnelles
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3 p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
-                  <Edit className="w-5 h-5 text-indigo-600 mt-0.5 flex-shrink-0" />
+                <div className="flex items-start gap-3 p-4 bg-info border border-mist rounded-lg">
+                  <Edit className="w-5 h-5 text-link mt-0.5 flex-shrink-0" />
                   <div>
-                    <h5 className="font-semibold text-indigo-900 mb-1">Droit de rectification</h5>
-                    <p className="text-sm text-indigo-800">
+                    <h5 className="font-semibold text-night mb-1">Droit de rectification</h5>
+                    <p className="text-sm text-slate">
                       Corrigez ou mettez à jour vos informations à tout moment
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3 p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
-                  <Trash2 className="w-5 h-5 text-indigo-600 mt-0.5 flex-shrink-0" />
+                <div className="flex items-start gap-3 p-4 bg-info border border-mist rounded-lg">
+                  <Trash2 className="w-5 h-5 text-link mt-0.5 flex-shrink-0" />
                   <div>
-                    <h5 className="font-semibold text-indigo-900 mb-1">Droit à l'effacement</h5>
-                    <p className="text-sm text-indigo-800">
+                    <h5 className="font-semibold text-night mb-1">Droit à l'effacement</h5>
+                    <p className="text-sm text-slate">
                       Demandez la suppression définitive de vos données
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3 p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
-                  <AlertTriangle className="w-5 h-5 text-indigo-600 mt-0.5 flex-shrink-0" />
+                <div className="flex items-start gap-3 p-4 bg-info border border-mist rounded-lg">
+                  <AlertTriangle className="w-5 h-5 text-link mt-0.5 flex-shrink-0" />
                   <div>
-                    <h5 className="font-semibold text-indigo-900 mb-1">Droit d'opposition</h5>
-                    <p className="text-sm text-indigo-800">
+                    <h5 className="font-semibold text-night mb-1">Droit d'opposition</h5>
+                    <p className="text-sm text-slate">
                       Refusez certains traitements, notamment marketing
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3 p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
-                  <FileText className="w-5 h-5 text-indigo-600 mt-0.5 flex-shrink-0" />
+                <div className="flex items-start gap-3 p-4 bg-info border border-mist rounded-lg">
+                  <FileText className="w-5 h-5 text-link mt-0.5 flex-shrink-0" />
                   <div>
-                    <h5 className="font-semibold text-indigo-900 mb-1">Droit à la portabilité</h5>
-                    <p className="text-sm text-indigo-800">
+                    <h5 className="font-semibold text-night mb-1">Droit à la portabilité</h5>
+                    <p className="text-sm text-slate">
                       Récupérez vos données dans un format structuré et exploitable
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-lg p-6">
+              <div className="brand-gradient-night text-white rounded-lg p-6">
                 <h5 className="font-semibold mb-3 flex items-center gap-2">
                   <Mail className="w-5 h-5" />
                   Exercez vos droits facilement
                 </h5>
-                <p className="text-sm text-indigo-50 mb-4">
+                <p className="text-sm text-white/85 mb-4">
                   Contactez notre délégué à la protection des données :
                 </p>
                 <a 
                   href={SITE.email ? `mailto:${SITE.email}` : undefined}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-white text-indigo-600 rounded-lg font-semibold hover:bg-indigo-50 transition-colors"
+                  className="inline-flex items-center gap-2 px-4 py-2 btn-brand text-night rounded-lg font-semibold transition-colors"
                 >
                   {SITE.email || "Adresse bientôt disponible"}
                   <ExternalLink className="w-4 h-4" />
@@ -512,17 +510,17 @@ function LegacyPrivacyPage() {
                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
                   <h5 className="font-semibold text-gray-900 mb-2">Analytiques</h5>
                   <p className="text-xs text-gray-600 mb-2">Comprendre l'usage du site</p>
-                  <span className="text-xs px-2 py-1 bg-blue-100 text-blue-700 rounded-full">Optionnels</span>
+                  <span className="text-xs px-2 py-1 bg-info text-link rounded-full">Optionnels</span>
                 </div>
 
                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
                   <h5 className="font-semibold text-gray-900 mb-2">Marketing</h5>
                   <p className="text-xs text-gray-600 mb-2">Publicités pertinentes</p>
-                  <span className="text-xs px-2 py-1 bg-blue-100 text-blue-700 rounded-full">Optionnels</span>
+                  <span className="text-xs px-2 py-1 bg-info text-link rounded-full">Optionnels</span>
                 </div>
               </div>
 
-              <button className="w-full sm:w-auto px-6 py-3 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-semibold transition-colors">
+              <button className="w-full sm:w-auto px-6 py-3 bg-night hover:bg-navy text-white rounded-lg font-semibold transition-colors">
                 Gérer mes préférences cookies
               </button>
             </div>
@@ -634,15 +632,15 @@ function LegacyPrivacyPage() {
         </div>
 
         {/* Call to Action */}
-        <div className="mt-12 bg-gradient-to-br from-amber-500 to-orange-600 rounded-xl p-8 text-white text-center">
+        <div className="mt-12 brand-gradient-night rounded-xl p-8 text-white text-center">
           <Shield className="w-12 h-12 mx-auto mb-4" />
           <h3 className="text-2xl font-bold mb-3">Des questions sur vos données ?</h3>
-          <p className="text-amber-50 mb-6 max-w-2xl mx-auto">
+          <p className="text-white/85 mb-6 max-w-2xl mx-auto">
             Notre équipe dédiée à la protection des données est à votre disposition pour répondre 
             à toutes vos questions et vous accompagner dans l'exercice de vos droits.
           </p>
           <div className="flex flex-wrap justify-center gap-4">
-            <button className="px-8 py-3 bg-white text-orange-600 rounded-lg font-semibold hover:bg-orange-50 transition-colors shadow-lg">
+            <button className="px-8 py-3 btn-brand text-night rounded-lg font-semibold transition-colors shadow-lg">
               Nous contacter
             </button>
             <button className="px-8 py-3 bg-white/10 backdrop-blur-sm text-white rounded-lg font-semibold hover:bg-white/20 transition-colors border border-white/30">
@@ -660,9 +658,9 @@ function LegacyPrivacyPage() {
 export default function PrivacyPolicyPage() {
   const { t, lang } = useI18n();
   const page = useAsync(() => fetchPage("privacy").catch(() => null), [lang]);
-  useEffect(() => {
-    if (page.data) document.title = t("meta.page", { title: page.data.title });
-  }, [t, page.data]);
-  if (page.status === "loading") return <div role="status" className="mx-2.5 mt-2.5 rounded-[4px] bg-white p-8 shadow-card">{t("data.loading")}</div>;
+  useSeo(page.data
+    ? { title: t("meta.page", { title: page.data.title }), description: textExcerpt(page.data.body), path: "/privacy" }
+    : { title: t("meta.privacy"), description: t("meta.privacyDesc"), path: "/privacy" });
+  if (page.status === "loading") return <div role="status" className="mx-2.5 mt-2.5 rounded-[6px] bg-white p-8 shadow-card">{t("data.loading")}</div>;
   return page.data ? <CmsPage page={page.data} /> : <LegacyPrivacyPage />;
 }

@@ -75,7 +75,7 @@ export default function BlogDetail() {
         },
       ]} />
 
-      <article className="mx-2.5 mt-2.5 rounded-[4px] bg-white p-5 shadow-card sm:p-8">
+      <article className="mx-2.5 mt-2.5 rounded-[6px] bg-white p-5 shadow-card sm:p-8">
         <nav aria-label={t("blog.breadcrumb")} data-guide="post-breadcrumb" className="text-sm text-gray-600">
           <ol className="flex flex-wrap items-center gap-x-1.5">
             {crumbs.map((c, i) => (
@@ -91,7 +91,7 @@ export default function BlogDetail() {
           {article.image && <img src={article.image} alt={t("blog.imageAlt", { title: article.title })} loading="eager" decoding="async" className="absolute inset-0 h-full w-full object-cover" />}
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/20" aria-hidden="true" />
           <div className="relative mt-auto w-full max-w-4xl p-5 sm:p-8">
-            <span className="inline-block rounded-[3px] bg-action px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-black">{article.categoryName}</span>
+            <span className="inline-block rounded-[6px] bg-action px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-night">{article.categoryName}</span>
             <h1 className="mt-2 text-[30px] font-bold leading-tight sm:text-[42px]">{article.title}</h1>
             <p className="mt-2 text-[17px] text-white/90">{article.excerpt}</p>
             <p className="mt-3 flex flex-wrap items-center gap-x-2 text-sm text-white/90">
@@ -102,10 +102,10 @@ export default function BlogDetail() {
           </div>
         </header>
 
-        {lang !== "fr" && <p role="note" className="mt-4 rounded-[3px] bg-info p-2.5 text-sm">{t("blog.frOnly")}</p>}
+        {lang !== "fr" && <p role="note" className="mt-4 rounded-[6px] bg-info p-2.5 text-sm">{t("blog.frOnly")}</p>}
 
         <div className="mt-6 grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
-          <div className="h-fit space-y-4 lg:sticky lg:top-28">
+          <div className="h-fit space-y-4 lg:sticky lg:top-[166px]">
             <nav aria-label={t("blog.toc")} data-guide="post-toc" className="rounded-[8px] bg-gray-50 p-4">
               <p className="font-bold">{t("blog.toc")}</p>
               <ol className="mt-2 space-y-1.5 text-sm">

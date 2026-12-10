@@ -46,6 +46,22 @@ func (s *Server) oauthCookie(value string, maxAge int) string {
 	return (&http.Cookie{Name: "ff_oauth", Value: value, Path: "/v1/auth/oauth", Domain: s.cfg.CookieDomain, MaxAge: maxAge, HttpOnly: true, Secure: s.cfg.CookieSecure, SameSite: http.SameSiteLaxMode}).String()
 }
 
+// ListOAuthProviders : ce que ce déploiement sait réellement faire. Le site s'en sert pour n'afficher un bouton
+// « Continuer avec … » que si le fournisseur est configuré, au lieu de sonder StartOAuth (qui tire un secret à chaque appel).
+func (h *handler) ListOAuthProviders(ctx context.Context) (api.ListOAuthProvidersRes, error) {
+	ctx, cancel := h.rpc(ctx)
+	defer cancel()
+	res, err := h.id.ListOAuthProviders(ctx, &identityv1.ListOAuthProvidersRequest{})
+	if err != nil {
+		return nil, err
+	}
+	out := api.OAuthProviders{Providers: make([]api.OAuthProvidersProvidersItem, 0, len(res.GetProviders()))}
+	for _, p := range res.GetProviders() {
+		out.Providers = append(out.Providers, api.OAuthProvidersProvidersItem(p))
+	}
+	return &out, nil
+}
+
 func (h *handler) StartOAuth(ctx context.Context, p api.StartOAuthParams) (api.StartOAuthRes, error) {
 	ctx, cancel := h.rpc(ctx)
 	defer cancel()

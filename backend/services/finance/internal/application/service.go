@@ -21,6 +21,10 @@ type Config struct {
 	Events events.Publisher // audit : `audit.recorded.v1` écrit dans la MÊME transaction que l'action (outbox)
 	Now    func() time.Time
 	NewID  func() string
+
+	// Paiement des devis : prestataire Mobile Money (nil = indisponible) et adresse PUBLIQUE où il notifie.
+	Provider  PaymentProvider
+	NotifyURL string
 }
 
 type Service struct{ Config }
@@ -163,18 +167,18 @@ func (s *Service) audit(ctx context.Context, a Actor, action, entity, entityID s
 	if err1 != nil || err2 != nil {
 		return apperr.Internal(errors.Join(err1, err2))
 	}
-	actorType := "staff"
-	if a.ID == "" {
-		actorType = "system"
+	actorType, actorID := "staff", a.ID
+	if a.ID == "" || a.ID == domain.SystemActorID {
+		actorType, actorID = "system", ""
 	}
-	msg := &eventsv1.AuditRecorded{ActorType: actorType, ActorId: a.ID, Action: action, Entity: entity, EntityId: entityID, Before: b, After: af, Ip: a.IP}
+	msg := &eventsv1.AuditRecorded{ActorType: actorType, ActorId: actorID, Action: action, Entity: entity, EntityId: entityID, Before: b, After: af, Ip: a.IP}
 	if before == nil {
 		msg.Before = nil
 	}
 	if after == nil {
 		msg.After = nil
 	}
-	if err := s.Events.Publish(ctx, events.Event{Type: "audit.recorded.v1", AggregateID: entityID, ActorID: a.ID, ActorType: actorType, TraceID: a.TraceID, Payload: msg}); err != nil {
+	if err := s.Events.Publish(ctx, events.Event{Type: "audit.recorded.v1", AggregateID: entityID, ActorID: actorID, ActorType: actorType, TraceID: a.TraceID, Payload: msg}); err != nil {
 		return apperr.Internal(err)
 	}
 	return nil

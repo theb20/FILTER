@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lance TOUT l'environnement local : backend (PostgreSQL, NATS, identity, gateway) + site (Vite) + backoffice (Next.js).
+# Lance TOUT l'environnement local : backend (PostgreSQL, NATS, les services, gateway) + site (Vite) + backoffice (Next.js).
 #
 #   ./dev.sh up        démarre tout
 #   ./dev.sh status    état de chaque brique
@@ -7,11 +7,16 @@
 #   ./dev.sh mail      « e-mails » de développement (liens d'invitation du personnel, vérifications d'adresse)
 #   ./dev.sh down      arrête tout (les données sont conservées)
 #   ./dev.sh admin EMAIL "NOM"   crée le PREMIER super-admin (mot de passe saisi au terminal)
+#   ./dev.sh blocks    adresses définitivement bloquées (rebond permanent, plainte pour pourriel)
+#   ./dev.sh unblock EMAIL   rend une adresse joignable (à utiliser si elle a été bloquée à tort)
 #
 #   Site        http://localhost:5173     Backoffice  http://localhost:3100     API (gateway)  http://127.0.0.1:8080
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
+if [ "${1:-}" = "up" ] && [ "${FF_INFISICAL_ACTIVE:-}" != "1" ]; then
+  exec "$ROOT/scripts/infisical-run.sh" dev -- "$0" "$@"
+fi
 D="${FF_DEV_DIR:-$HOME/.filterfinder}"
 SITE_PORT=5173; BO_PORT=3100
 mkdir -p "$D"/{log,run}
@@ -49,5 +54,6 @@ case "${1:-}" in
   logs) "$ROOT/backend/scripts/dev-local.sh" logs; tail -n 15 "$D/log/site.log" "$D/log/backoffice.log" 2>/dev/null || true ;;
   mail) shift; exec "$ROOT/backend/scripts/dev-local.sh" mail "$@" ;;
   admin) shift; exec "$ROOT/backend/scripts/dev-local.sh" bootstrap "$@" ;;
-  *) sed -n '2,12p' "$0"; exit 1 ;;
+  blocks|unblock) exec "$ROOT/backend/scripts/dev-local.sh" "$@" ;;
+  *) sed -n '2,14p' "$0"; exit 1 ;;
 esac

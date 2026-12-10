@@ -25,7 +25,7 @@ export const TOURS = [
     help,
   ]),
   // Pas de lancement depuis le profil : la fiche produit a besoin d'un produit (chemin volontairement différent).
-  tour("product", "/category", is("/card"), [
+  tour("product", "/category", (p) => p === "/card" || p.startsWith("/produit/"), [
     { id: "anatomy", scene: "filter-anatomy" },
     { id: "gallery", target: "product-gallery", placement: "right" },
     { id: "buy", target: "product-buy", placement: "left" },
