@@ -41,9 +41,9 @@ export default function PromoCode({ appliedCode, appliedResult, validate, onAppl
             aria-invalid={Boolean(error)}
             aria-describedby={`${id}-msg`}
             placeholder={t("cart.promo.placeholder")}
-            className={`min-w-0 flex-1 rounded-l-[3px] border px-3 py-2 uppercase placeholder:normal-case ${error ? "border-red-500" : "border-gray-300"}`}
+            className={`min-w-0 flex-1 rounded-l-[6px] border px-3 py-2 uppercase placeholder:normal-case ${error ? "border-red-500" : "border-gray-300"}`}
           />
-          <button type="submit" className="rounded-r-[3px] bg-slate px-4 font-medium text-white hover:bg-night">{t("cart.promo.apply")}</button>
+          <button type="submit" className="rounded-r-[6px] bg-slate px-4 font-medium text-white hover:bg-night">{t("cart.promo.apply")}</button>
         </div>
       </form>
 

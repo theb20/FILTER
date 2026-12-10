@@ -107,7 +107,7 @@ describe("couverture du backoffice", () => {
   const pages = ["/dashboard", "/customers", "/customers/abc", "/companies", "/companies/abc", "/products", "/products/bulk", "/products/new", "/products/abc", "/categories", "/categories/bulk", "/categories/new", "/categories/abc",
     "/attributes/new", "/attributes/abc", "/brands", "/brands/new", "/brands/abc", "/sectors", "/sectors/new", "/sectors/abc", "/staff", "/staff/new", "/staff/abc", "/roles", "/roles/new", "/roles/abc",
     "/audit", "/settings", "/account", "/quotes", "/quotes/abc", "/engine/sources", "/engine/sources/new", "/engine/sources/abc", "/engine/costs",
-    ...["shipping-zones", "promo-codes", "reviews", "quote-requests", "faq", "hero-cards", "home-partners", "pages", "articles", "blog-categories", "blog-tags", "authors", "contact-messages", "newsletter-subscribers"].flatMap((c) => [`/content/${c}`, `/content/${c}/abc`]),
+    ...["shipping-zones", "promo-codes", "reviews", "quote-requests", "faq", "hero-cards", "home-partners", "offers", "pages", "articles", "blog-categories", "blog-tags", "authors", "contact-messages", "newsletter-subscribers"].flatMap((c) => [`/content/${c}`, `/content/${c}/abc`]),
     "/content/settings/site", "/content/settings/home", "/content/settings/commerce"];
   it.each(pages)("%s a une visite", (p) => expect(tourForPath(TOURS, p, ["*"])).toBeDefined());
   it("chaque page n'a qu'une seule visite (pas d'ambiguïté)", () => {

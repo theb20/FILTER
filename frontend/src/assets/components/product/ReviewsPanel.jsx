@@ -52,7 +52,7 @@ export default function ReviewsPanel({ reviews = [], bare = false }) {
       </ul>
 
       {REVIEWS.length > REVIEWS_PREVIEW && (
-        <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-2 w-full rounded-[4px] border border-gray-300 py-2 font-medium text-link hover:bg-gray-50">
+        <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-2 w-full rounded-[6px] border border-gray-300 py-2 font-medium text-link hover:bg-gray-50">
           {all ? t("pd.reviews.less") : t("pd.reviews.all")}
         </button>
       )}

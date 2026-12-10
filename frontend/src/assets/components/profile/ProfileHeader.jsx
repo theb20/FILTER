@@ -89,7 +89,7 @@ export default function ProfileHeader({ user, onEdit }) {
                   ? <span className={`${badge} bg-green-50 text-green-800`}><BadgeCheck size={13} aria-hidden="true" /> {t("profile.badge.verified")}</span>
                   : <span className={`${badge} bg-amber-50 text-amber-800`}><MailWarning size={13} aria-hidden="true" /> {t("profile.badge.unverified")}</span>}
                 {company && (
-                  <span className={`${badge} ${company.status === "approved" ? "bg-blue-50 text-blue-800" : company.status === "rejected" ? "bg-red-50 text-red-800" : "bg-gray-100 text-gray-700"}`}>
+                  <span className={`${badge} ${company.status === "approved" ? "bg-info text-link" : company.status === "rejected" ? "bg-red-50 text-red-800" : "bg-gray-100 text-gray-700"}`}>
                     {t(`profile.badge.company.${company.status}`)}
                   </span>
                 )}

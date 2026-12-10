@@ -62,7 +62,7 @@ export default function ProductGallery({ product }) {
   };
 
   return (
-    <div data-guide="product-gallery" className="self-start lg:sticky lg:top-3">
+    <div data-guide="product-gallery" className="self-start lg:sticky lg:top-[166px]">
       <div className="flex gap-3">
         {many && (
           <ul ref={thumbs} onKeyDown={onThumbKey} aria-label={t("pd.gallery.label")}

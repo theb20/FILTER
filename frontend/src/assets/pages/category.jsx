@@ -165,7 +165,7 @@ export default function Category() {
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-2.5">{makeRail(true)}</div>
               <div className="border-t border-gray-200 bg-white p-2.5">
-                <button type="button" onClick={() => setDrawer(false)} className="w-full rounded-[4px] bg-action px-4 py-3 font-bold text-black hover:bg-action-dark">
+                <button type="button" onClick={() => setDrawer(false)} className="w-full rounded-[6px] btn-brand px-4 py-3 font-bold text-night ">
                   {t("list.seeResults", { n: results.length })}
                 </button>
               </div>
@@ -235,17 +235,17 @@ export default function Category() {
                 </div>
                 {webState !== "done" && (
                   <button type="button" onClick={runWebSearch} disabled={webState === "loading"}
-                    className="rounded-[4px] bg-night px-5 py-2.5 text-[14px] font-bold text-white transition-colors hover:bg-navy disabled:opacity-60">
+                    className="rounded-[6px] bg-night px-5 py-2.5 text-[14px] font-bold text-white transition-colors hover:bg-navy disabled:opacity-60">
                     {webState === "loading" ? t("web.searching") : t("web.action")}
                   </button>
                 )}
               </div>
 
-              {webState === "limit" && <p role="status" className="mt-4 rounded-[6px] bg-info px-3 py-2 text-sm text-amber-900">{t("web.limit")}</p>}
+              {webState === "limit" && <p role="status" className="mt-4 rounded-[6px] bg-info px-3 py-2 text-sm text-night">{t("web.limit")}</p>}
               {webState === "error" && <p role="alert" className="mt-4 rounded-[6px] bg-red-50 px-3 py-2 text-sm text-red-800">{t("web.error")}</p>}
               {webState === "done" && web && (
                 <div className="mt-4">
-                  {web.status !== "ok" && <p role="status" className="rounded-[6px] bg-info px-3 py-2 text-sm text-amber-900">{t(web.status === "budget" ? "web.budget" : "web.unavailable")}</p>}
+                  {web.status !== "ok" && <p role="status" className="rounded-[6px] bg-info px-3 py-2 text-sm text-night">{t(web.status === "budget" ? "web.budget" : "web.unavailable")}</p>}
                   {web.status === "ok" && web.hits.length === 0 && <p className="text-gray-700">{t("web.none")}</p>}
                   {web.status === "ok" && web.hits.length > 0 && (
                     <>

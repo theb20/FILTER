@@ -1,7 +1,7 @@
 {
-  "name": "Filter Finder",
-  "short_name": "Filter Finder",
-  "description": "Filtres automobiles en Côte d'Ivoire",
+  "name": "Expertises Services",
+  "short_name": "Expertises",
+  "description": "Pièces, composants et fournitures industrielles en Côte d'Ivoire",
   "icons": [
     {
       "src": "/img/logo/web-app-manifest-192x192.png",
@@ -16,7 +16,7 @@
       "purpose": "maskable"
     }
   ],
-  "theme_color": "#d97706",
-  "background_color": "#ffffff",
+  "theme_color": "#0F1A2D",
+  "background_color": "#0F1A2D",
   "display": "standalone"
 }

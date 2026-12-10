@@ -8,7 +8,8 @@ import { useI18n } from "../i18n/i18nContext.js";
 
 // Bulle du compte (en-tête) quand le client est connecté : pastille à ses initiales, prénom, menu déroulant
 // (Mon compte, Mes brouillons de devis, Déconnexion). Fermeture : clic à l'extérieur, Échap, choix d'un lien.
-export default function AccountMenu({ user }) {
+// `tone="dark"` : variante pour la bande utilitaire claire.
+export default function AccountMenu({ user, tone = "light" }) {
   const { t } = useI18n();
   const logout = useAuth((a) => a.logout);
   const navigate = useNavigate();
@@ -36,14 +37,14 @@ export default function AccountMenu({ user }) {
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-3 text-white transition-colors hover:bg-white/20"
+        className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 transition-colors ${tone === "dark" ? "text-slate hover:bg-page hover:text-night" : "bg-white/10 text-white hover:bg-white/20"}`}
       >
-        <Avatar user={user} size={32} />
+        <Avatar user={user} size={tone === "dark" ? 26 : 32} />
         <span className="max-w-[110px] truncate">{user.firstName || t("nav.account")}</span>
         <ChevronDown size={15} aria-hidden="true" className={`transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div id={id} role="menu" className="absolute right-0 top-[calc(100%+10px)] z-[1100] w-72 rounded-[14px] bg-white p-2 text-black shadow-2xl ring-1 ring-black/5">
+        <div id={id} role="menu" className="absolute right-0 top-[calc(100%+10px)] z-[1100] w-72 rounded-[14px] bg-white p-2 text-night shadow-2xl ring-1 ring-night/10">
           <div className="flex items-center gap-3 border-b border-gray-100 px-3 pb-3 pt-2">
             <Avatar user={user} size={44} />
             <div className="min-w-0">

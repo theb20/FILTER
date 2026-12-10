@@ -7,7 +7,7 @@ import { ghostCompletion, highlight, suggest } from "../lib/searchSuggest.js";
 import LineArt from "./LineArt.jsx";
 
 /**
- * Barre de recherche réutilisable : input blanc collé à un bouton carré jaune, avec suggestions instantanées.
+ * Barre de recherche réutilisable : champ blanc collé à un bouton au bleu du chevron, avec suggestions instantanées.
  *
  * Les suggestions sont classées par lib/searchSuggest.js à partir du catalogue publié (produits, marques,
  * catégories) renvoyé par le service catalog : référence exacte d'abord, puis début de référence, puis les mots
@@ -25,6 +25,9 @@ import LineArt from "./LineArt.jsx";
  * - defaultValue  valeur initiale
  * - onSearch      callback(term) appelé à la place de la navigation si fourni
  * - suggestions   false pour une barre sans liste déroulante
+ * - prefix        contenu inséré à gauche, dans la pastille blanche (sélecteur de rayon de l'en-tête)
+ * - extraParams   paramètres ajoutés à l'URL de recherche (ex. { cat: "filtration" })
+ * - buttonTone    "dark" pour le bouton bleu nuit de la bande de marque, dégradé du chevron sinon
  */
 export default function SearchBar({
   id,
@@ -37,6 +40,9 @@ export default function SearchBar({
   onSearch,
   guide,
   suggestions = true,
+  prefix = null,
+  extraParams = null,
+  buttonTone = "brand",
 }) {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
@@ -83,7 +89,11 @@ export default function SearchBar({
   const go = (/** @type {string} */ value) => {
     setOpen(false);
     if (onSearch) { onSearch(value); return; }
-    navigate(value ? `${action}?${param}=${encodeURIComponent(value)}` : action);
+    const qs = new URLSearchParams();
+    if (value) qs.set(param, value);
+    for (const [k, v] of Object.entries(extraParams ?? {})) if (v) qs.set(k, v);
+    const query = qs.toString();
+    navigate(query ? `${action}?${query}` : action);
   };
 
   const submit = (e) => {
@@ -115,14 +125,20 @@ export default function SearchBar({
 
   return (
     <div ref={box} className={`relative ${className}`}>
-      <form role="search" data-guide={guide} onSubmit={submit} className="flex w-full">
+      <form role="search" data-guide={guide} onSubmit={submit} className="pl-4 search-bar-form flex w-full items-center gap-1 rounded-full border border-mist bg-white p-1 transition-colors duration-200 ease-out">
         <label htmlFor={id} className="sr-only">
           {label ?? text}
         </label>
-        <div className="relative min-w-0 flex-1 rounded-l-[3px] bg-white">
+        {/* Préfixe intégré au champ, sans ajouter un second contour autour de la barre. */}
+        {prefix && (
+          <div className="flex shrink-0 items-center">
+            {prefix}
+          </div>
+        )}
+        <div className="relative min-w-0 flex-1">
           {/* Complétion grisée : affichée derrière la saisie, qui reste parfaitement lisible par-dessus. */}
           {ghost && (
-            <p aria-hidden="true" className="pointer-events-none absolute inset-0 truncate px-4 py-2.5 text-black">
+            <p aria-hidden="true" className="pointer-events-none absolute inset-0 truncate px-4 py-2 text-body text-night">
               <span className="invisible">{term}</span>
               <span className="text-gray-400">{ghost}</span>
             </p>
@@ -142,20 +158,22 @@ export default function SearchBar({
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={active >= 0 && hints[active] ? `${listId}-${active}` : undefined}
-            className="relative w-full rounded-l-[3px] bg-transparent px-4 py-2.5 text-black outline-none placeholder:text-gray-500 focus:ring-2 focus:ring-action"
+            className="search-bar-input relative w-full rounded-full bg-transparent px-4 py-2 text-body text-night outline-none placeholder:text-slate/70 [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
         <button
           type="submit"
           aria-label={t("search.button")}
-          className="flex w-12 shrink-0 items-center justify-center rounded-r-[3px] bg-action text-black hover:bg-action-dark"
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-200 ease-out ${
+            buttonTone === "dark" ? "bg-night text-white hover:bg-navy" : "brand-gradient text-night hover:brightness-95"
+          }`}
         >
-          <Search size={20} aria-hidden="true" />
+          <Search size={18} aria-hidden="true" />
         </button>
       </form>
 
       {showList && (
-        <div className="absolute left-0 right-0 top-full z-[1200] mt-1 overflow-hidden rounded-[6px] bg-white text-black shadow-2xl ring-1 ring-black/10">
+        <div className="absolute left-0 right-0 top-full z-[1200] mt-2 overflow-hidden rounded-card bg-white text-night shadow-2xl ring-1 ring-night/10">
           <ul id={listId} role="listbox" aria-label={t("search.suggestions")} className="max-h-[70vh] overflow-y-auto py-1">
             {hints.map((h, i) => {
               const Icon = KindIcon[h.kind];
@@ -169,11 +187,11 @@ export default function SearchBar({
                     className={`flex w-full items-center gap-3 px-3 py-2 text-left ${i === active ? "bg-gray-100" : "hover:bg-gray-50"}`}
                   >
                     {h.kind === "product" ? (
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] bg-gray-50">
-                        {h.image ? <img src={h.image} alt="" loading="lazy" className="h-8 w-8 object-contain" /> : <LineArt stroke="#9ca3af" className="h-7 w-7" />}
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] bg-gray-50">
+                        {h.image ? <img src={h.image} alt="" loading="lazy" className="h-8 w-8 object-contain" /> : <LineArt stroke="#ececec" className="h-7 w-7" />}
                       </span>
                     ) : (
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] bg-gray-50 text-gray-500">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] bg-gray-50 text-gray-500">
                         <Icon size={18} aria-hidden="true" />
                       </span>
                     )}
@@ -208,7 +226,7 @@ export default function SearchBar({
               onClick={() => go(term.trim())}
               className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[13.5px] font-semibold text-link hover:bg-gray-50 hover:underline"
             >
-              <Search size={15} aria-hidden="true" /> {t("search.seeAll", { q: term.trim() })}
+              <Search size={10} aria-hidden="true" /> {t("search.seeAll", { q: term.trim() })}
             </button>
           </div>
         </div>

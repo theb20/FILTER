@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { gsap, ScrollTrigger, prefersReducedMotion } from "../../animation/gsapSetup.js";
 import OrderTracker from "../tracker/OrderTracker.jsx";
 import { Box, Clipboard, House, Truck } from "../tracker/Illustrations.jsx";
 import LineArt from "../LineArt.jsx";
+import HeroCarousel from "./HeroCarousel.jsx";
+import { Container } from "./HomeSection.jsx";
 import { useI18n } from "../../i18n/i18nContext.js";
 import { useSite } from "../../store/siteStore.js";
 import { useAuth } from "../../store/authStore.js";
@@ -55,8 +57,8 @@ function Finder() {
 
   return (
     <form onSubmit={go} data-guide="hero-search" className="mt-10" aria-labelledby="finder-title">
-      <h2 id="finder-title" className="text-[26px] font-bold leading-tight tracking-tight text-night">{t("finder.title")}</h2>
-      <p className="mt-0.5 text-[15px] text-gray-600">{t("finder.lead")}</p>
+      <h2 id="finder-title" className="text-h2 font-bold text-night">{t("finder.title")}</h2>
+      <p className="mt-0.5 text-body text-slate">{t("finder.lead")}</p>
       <div className="mt-4 grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto]">
         <label className={`${box} ${cat ? "border-night" : "border-gray-300"}`}>{num(1, Boolean(cat))}<span className="sr-only">{t("finder.cat")}</span>
           <select value={cat} onChange={(e) => setCat(e.target.value)} className={sel}><option value="">{t("finder.cat")}</option>{cats.map((c) => <option key={c.slug} value={c.slug}>{`${"— ".repeat(c.depth)}${c.name}`}</option>)}</select>
@@ -68,71 +70,61 @@ function Finder() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("finder.ref")} className={`${sel} pr-4`} autoComplete="off" /></label>
         <button type="submit" className="flex h-[52px] items-center justify-center gap-2 rounded-full bg-night px-9 text-[15.5px] font-bold text-white transition-colors hover:bg-navy"><Search size={18} aria-hidden="true" /> {t("finder.search")}</button>
       </div>
-      <p className="mt-3 text-[13.5px] font-semibold uppercase tracking-wide"><Link to="/quote" className="text-link hover:underline">{t("finder.notFound")}</Link></p>
+      <p className="mt-3 text-small font-semibold uppercase tracking-[0.08em]"><Link to="/quote" className="text-link hover:underline">{t("finder.notFound")}</Link></p>
     </form>
   );
 }
 
-// ── Rangée de grandes cartes : image en haut, panneau coloré en bas (titre, texte, « COMMENCER ▸ ») ──
+// ── Couleurs des cartes du bandeau ──
+// Le fond vient du backoffice (`bgColor`). L'encre : on garde la couleur saisie (`textColor`) tant qu'elle
+// atteint le contraste AA (4,5:1) sur ce fond ; sinon on bascule automatiquement sur blanc ou sur le nuit
+// de la charte, selon la luminance. Fond absent ou illisible : repli sur le nuit.
+const NIGHT = "#0F1A2D";
+const toHex6 = (v) => {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v ?? "").trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? m[1].split("").map((c) => c + c).join("") : m[1];
+  return `#${h.toLowerCase()}`;
+};
+const luminance = (hex) => {
+  const ch = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+};
+const contrast = (a, b) => {
+  const [hi, lo] = a > b ? [a, b] : [b, a];
+  return (hi + 0.05) / (lo + 0.05);
+};
+export function cardColors(bgColor, textColor) {
+  const bg = toHex6(bgColor) ?? NIGHT;
+  const l = luminance(bg);
+  const auto = contrast(l, luminance("#ffffff")) >= contrast(l, luminance(NIGHT)) ? "#ffffff" : NIGHT;
+  const fg = toHex6(textColor);
+  return { bg, fg: fg && contrast(l, luminance(fg)) >= 4.5 ? fg : auto };
+}
+
+// ── Bandeau : les cartes du backoffice deviennent les diapositives du carrousel ──
 function PromoRow() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const SITE = useSite();
   const user = useAuth((a) => a.user);
-  const rail = useRef(null);
-  const [edge, setEdge] = useState({ start: true, end: false });
   const wa = SITE.phone ? `https://wa.me/${SITE.phone.replace(/\D/g, "")}` : "";
 
-  const { lang } = useI18n();
   const managed = useAsync(() => fetchHeroCards().catch(() => []), [lang]).data ?? [];
-  // Cartes saisies au backoffice ; à défaut (aucune publiée), les cartes d'accès rapide par défaut.
+  // Cartes saisies au backoffice ; à défaut (aucune publiée), les accès rapides par défaut du site.
   const defaults = [
-    { key: "find", to: "/category", img: "/img/background/bg_card_1.png", bg: "#3d44e0", fg: "#fff" },
-    { key: "quote", to: "/quote", img: "/img/background/bg_card_4.png", bg: "#b23a31", fg: "#fff" },
-    { key: "refs", to: "/category", img: "/img/background/bg_card_6.png", bg: "#e6d6a0", fg: "#111" },
-    { key: user ? "account" : "signin", to: user ? "/profil" : "/sign", img: "/img/background/bg_sign.webp", bg: "#1f6b45", fg: "#fff" },
-    { key: "team", to: wa || "/contact", external: Boolean(wa), img: "/img/background/bg_card_9.png", bg: "#1b2433", fg: "#fff" },
-  ].map((c) => ({ ...c, title: t(`hero.sc.${c.key}.t`), text: t(`hero.sc.${c.key}.d`), cta: t("hero.sc.go") }));
-  const cards = managed.length > 0
-    ? managed.map((c) => ({ key: c.id, to: c.link || "/", external: /^https?:\/\//.test(c.link || ""), img: c.imageUrl, bg: c.bgColor || "#1b2433", fg: c.textColor || "#fff", title: c.title, text: c.text || "", cta: c.cta || t("hero.sc.go") }))
+    { key: "find", to: "/category", img: "/img/background/bg_card_1.png", bg: "#3d44e0" },
+    { key: "quote", to: "/quote", img: "/img/background/bg_card_4.png", bg: "#b23a31" },
+    { key: "refs", to: "/category", img: "/img/background/bg_card_6.png", bg: "#CDE6F3" },
+    { key: user ? "account" : "signin", to: user ? "/profil" : "/sign", img: "/img/background/bg_sign.webp", bg: "#1f6b45" },
+    { key: "team", to: wa || "/contact", external: Boolean(wa), img: "/img/background/bg_card_9.png", bg: "#0F1A2D" },
+  ].map((c) => ({ ...c, ...cardColors(c.bg), title: t(`hero.sc.${c.key}.t`), text: t(`hero.sc.${c.key}.d`), cta: t("hero.sc.go") }));
+
+  const slides = managed.length > 0
+    ? managed.map((c) => ({ key: c.id, to: c.link || "/", external: /^https?:\/\//.test(c.link || ""), img: c.imageUrl, ...cardColors(c.bgColor, c.textColor), title: c.title, text: c.text || "", cta: c.cta || t("hero.sc.go") }))
     : defaults;
 
-  const measure = () => {
-    const el = rail.current;
-    if (el) setEdge({ start: el.scrollLeft < 8, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 8 });
-  };
-  useEffect(measure, []);
-  const scroll = (dir) => rail.current?.scrollBy({ left: dir * (rail.current.clientWidth * 0.5), behavior: "smooth" });
-  const arrow = "absolute top-[34%] z-10 hidden h-14 w-14 -translate-y-1/2 items-center justify-center rounded-full bg-night/85 text-white shadow-xl backdrop-blur transition hover:scale-105 hover:bg-night md:flex";
-
-  return (
-    <div className="relative" data-guide="home-promos">
-      {!edge.start && <button type="button" onClick={() => scroll(-1)} aria-label={t("hero.prev")} className={`${arrow} left-3`}><ChevronLeft size={26} aria-hidden="true" /></button>}
-      <ul ref={rail} onScroll={measure} className="flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none]" aria-label={t("hero.carousel")} tabIndex={0}>
-        {cards.map((c) => {
-          const body = (
-            <>
-              <span className="relative block aspect-[1/1.02] overflow-hidden bg-gray-200">
-                <img src={c.img} alt="" loading="eager" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
-                <span className="absolute inset-0 bg-gradient-to-t from-black/25 to-transparent" aria-hidden="true" />
-              </span>
-              <span className="block px-6 pb-7 pt-6" style={{ background: c.bg, color: c.fg }}>
-                <span className="block text-[26px] font-extrabold leading-tight tracking-tight">{c.title}</span>
-                <span className="mt-2 block min-h-[3rem] text-[15.5px] leading-snug opacity-90">{c.text}</span>
-                <span className="mt-5 inline-flex items-center gap-1.5 text-[15px] font-extrabold uppercase tracking-wide">{c.cta} <span aria-hidden="true">▸</span></span>
-              </span>
-            </>
-          );
-          const cls = "group block overflow-hidden rounded-[10px] shadow-md transition duration-300 hover:-translate-y-1 hover:shadow-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-night";
-          return (
-            <li key={c.key} className="w-[82%] shrink-0 snap-start sm:w-[46%] lg:w-[31.4%] xl:w-[32%]">
-              {c.external ? <a href={c.to} target="_blank" rel="noopener noreferrer" className={cls}>{body}</a> : <Link to={c.to} className={cls}>{body}</Link>}
-            </li>
-          );
-        })}
-      </ul>
-      {!edge.end && <button type="button" onClick={() => scroll(1)} aria-label={t("hero.next")} className={`${arrow} right-3`}><ChevronRight size={26} aria-hidden="true" /></button>}
-    </div>
-  );
+  return <HeroCarousel slides={slides} />;
 }
 
 // ── Bande de rubriques rondes (catégories du backoffice) ──
@@ -145,8 +137,8 @@ function Rubrics({ tree }) {
         {tree.map((c) => (
           <li key={c.slug} className="shrink-0">
             <Link to={`/category?cat=${c.slug}`} className="group flex w-[92px] flex-col items-center gap-2.5 text-center sm:w-[104px]">
-              <span className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-gray-100 ring-2 ring-transparent transition duration-200 group-hover:-translate-y-1 group-hover:bg-white group-hover:shadow-lg group-hover:ring-action sm:h-[88px] sm:w-[88px]">{c.imageUrl ? <img src={c.imageUrl} alt="" loading="lazy" className="h-full w-full rounded-full object-cover" /> : <LineArt stroke="#6b7280" className="h-12 sm:h-14" />}</span>
-              <span className="line-clamp-2 text-[13px] font-semibold leading-tight text-night group-hover:underline">{c.name}</span>
+              <span className="flex h-[76px] w-[76px] items-center justify-center overflow-hidden rounded-full border border-mist bg-muted transition duration-200 ease-out group-hover:-translate-y-1 group-hover:border-action group-hover:shadow-pop sm:h-[88px] sm:w-[88px]">{c.imageUrl ? <img src={c.imageUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <LineArt stroke="#7E8EA5" className="h-11 opacity-80 sm:h-13" />}</span>
+              <span className="line-clamp-2 text-small font-semibold text-night group-hover:underline">{c.name}</span>
             </Link>
           </li>
         ))}
@@ -195,7 +187,7 @@ function Figures({ figures }) {
   if (figures.length === 0) return null;
   const last = figures.length - 1;
   return (
-    <div ref={root} className="mt-8 grid grid-cols-2 items-end gap-3 sm:gap-4 md:flex" data-guide="home-figures">
+    <div ref={root} className="mt-1 grid grid-cols-2 items-end gap-3 sm:gap-4 md:flex" data-guide="home-figures">
       {figures.map(([value, label], i) => {
         const hot = i === last && figures.length > 1;
         return (
@@ -229,15 +221,15 @@ export default function Hero() {
   if (SITE.claims.foundedYear) figures.push([SITE.claims.foundedYear, t("hero.stat.since")]);
 
   return (
-    <section data-guide="home-hero" className="mx-2.5 rounded-[10px] bg-white p-4 shadow-card sm:p-6 lg:p-7" aria-labelledby="hero-title">
+    <section data-guide="home-hero" aria-labelledby="hero-title">
       <h1 id="hero-title" className="sr-only">{t("hero.title1")} {t("hero.title2")}</h1>
-      <div className="mx-auto max-w-[1500px]">
+      <Container>
         <PromoRow />
         <Finder />
         <Rubrics tree={tree} />
         <Trust />
         <Figures figures={figures} />
-      </div>
+      </Container>
     </section>
   );
 }

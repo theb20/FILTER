@@ -39,7 +39,7 @@ export default function SecureAccount() {
       {state === "done" && (
         <>
           <p className="mt-3 text-gray-700">{t("secure.done")}</p>
-          <Link to="/reset" className="mt-6 inline-flex rounded-[8px] bg-action px-5 py-2.5 font-bold text-black hover:bg-action-dark">{t("secure.reset")}</Link>
+          <Link to="/reset" className="mt-6 inline-flex rounded-[8px] btn-brand px-5 py-2.5 font-bold text-night ">{t("secure.reset")}</Link>
         </>
       )}
       {state === "invalid" && (

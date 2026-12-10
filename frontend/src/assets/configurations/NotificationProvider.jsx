@@ -3,10 +3,10 @@ import { X } from "lucide-react";
 import { NotificationContext } from "./notificationContext.js";
 
 const STYLES = {
-  info: "bg-slate-800 text-white",
+  info: "bg-night text-white",
   success: "bg-green-700 text-white",
   error: "bg-red-700 text-white",
-  demo: "bg-amber-100 text-amber-900 border border-amber-300",
+  demo: "bg-info text-night border border-action",
 };
 
 export function NotificationProvider({ children }) {

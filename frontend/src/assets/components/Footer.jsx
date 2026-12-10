@@ -64,7 +64,7 @@ export default function Footer() {
             <p className="mt-1.5 text-white/75">{t("footer.cta.text")}</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link to="/quote" className="inline-flex items-center gap-2 rounded-[8px] bg-action px-6 py-3 font-bold text-black transition-colors hover:bg-action-dark">{t("footer.quote")} <span aria-hidden="true">→</span></Link>
+            <Link to="/quote" className="inline-flex items-center gap-2 rounded-[8px] btn-brand px-6 py-3 font-bold text-night ">{t("footer.quote")} <span aria-hidden="true">→</span></Link>
             <Link to="/contact" className="inline-flex items-center gap-2 rounded-[8px] border border-white/30 px-6 py-3 font-medium transition-colors hover:bg-white/10">{t("nav.contact")}</Link>
           </div>
         </div>
@@ -89,7 +89,7 @@ export default function Footer() {
             <ul className="mt-5 flex gap-2.5" aria-label={t("footer.follow")}>
               {socials.map(([label, Icon, href]) => (
                 <li key={label}>
-                  <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-action hover:text-black"><Icon size={16} aria-hidden="true" /></a>
+                  <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-action hover:text-night"><Icon size={16} aria-hidden="true" /></a>
                 </li>
               ))}
             </ul>

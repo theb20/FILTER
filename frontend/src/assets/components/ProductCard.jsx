@@ -7,7 +7,7 @@ import { useI18n } from "../i18n/i18nContext.js";
 import { flyToCart } from "../animation/gsapSetup.js";
 
 const btnPrimary =
-  "inline-flex items-center gap-2 rounded-[3px] bg-action px-4 py-2 font-bold text-black transition-colors hover:bg-action-dark";
+  "inline-flex items-center gap-2 rounded-[6px] btn-brand px-4 py-2 font-bold text-night ";
 
 // Carte produit réutilisable, reliée au store du panier.
 // variant "row" : ligne horizontale (catalogue) ; variant "tile" : carte verticale (grilles, blog).

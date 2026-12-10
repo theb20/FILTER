@@ -87,16 +87,6 @@ export default function MotionProvider({ children }) {
     };
 
     const onDown = (e) => {
-      // onde de clic
-      const w = document.createElement("div");
-      w.setAttribute("aria-hidden", "true");
-      Object.assign(w.style, {
-        position: "fixed", left: e.clientX - 20 + "px", top: e.clientY - 20 + "px", width: "40px", height: "40px",
-        borderRadius: "9999px", border: "2px solid #F7BE14", pointerEvents: "none", zIndex: "4000",
-      });
-      document.body.appendChild(w);
-      gsap.fromTo(w, { scale: 0.2, opacity: 0.9 }, { scale: 2.6, opacity: 0, duration: 0.7, ease: "power2.out", onComplete: () => w.remove() });
-      // pression des boutons / liens
       pressed = e.target.closest?.("a, button");
       if (pressed) gsap.to(pressed, { scale: 0.94, duration: 0.12, ease: "power2.out", overwrite: "auto" });
     };

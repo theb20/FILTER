@@ -136,7 +136,7 @@ export default function CookiePopup() {
         <>
           <p className="text-sm text-slate-600 leading-6 mb-4">
             {t("cookie.text")}{' '}
-            <Link to="/privacy" className="underline text-slate-900 hover:text-amber-600">
+            <Link to="/privacy" className="underline text-night hover:text-link">
               {t("cookie.more")}
             </Link>
           </p>
@@ -146,7 +146,7 @@ export default function CookiePopup() {
               type="button"
               ref={mainActionRef}
               onClick={handleAcceptAll}
-              className="px-4 py-2 bg-slate-900 hover:bg-amber-500 text-white text-sm font-medium transition-colors"
+              className="px-4 py-2 bg-night hover:bg-action hover:text-night text-white text-sm font-medium transition-colors"
             >
               {t("cookie.accept")}
             </button>
@@ -201,7 +201,7 @@ export default function CookiePopup() {
               type="button"
               ref={mainActionRef}
               onClick={handleAcceptSelected}
-              className="px-4 py-2 bg-slate-900 hover:bg-amber-500 text-white text-sm font-medium transition-colors"
+              className="px-4 py-2 bg-night hover:bg-action hover:text-night text-white text-sm font-medium transition-colors"
             >
               {t("cookie.save")}
             </button>

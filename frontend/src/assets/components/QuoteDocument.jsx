@@ -23,8 +23,8 @@ function Sheet({ quote, customer, request }) {
     [t("profile.quote.other"), `${money(quote.other)} CFA`, true],
   ];
   return (
-    <article className="qd mx-auto w-full max-w-[860px] overflow-hidden rounded-md border border-gray-200 bg-white text-[12px] leading-[1.35] text-black shadow-sm" aria-label={`${t("profile.quote.title")} ${quote.number || ""}`}>
-      <div className="band flex" aria-hidden="true"><i style={{ borderTopColor: "#8a3f10" }} /><i style={{ borderTopColor: "#c8601a" }} /><i style={{ borderTopColor: "#f4b183" }} /></div>
+    <article className="qd mx-auto w-full max-w-[860px] overflow-hidden rounded-md border border-gray-200 bg-white text-[12px] leading-[1.35] text-[#0F1A2D] shadow-sm" aria-label={`${t("profile.quote.title")} ${quote.number || ""}`}>
+      <div className="band flex" aria-hidden="true"><i style={{ borderTopColor: "#0F1A2D" }} /><i style={{ borderTopColor: "#15718F" }} /><i style={{ borderTopColor: "#76B6D4" }} /></div>
       <div className="sheet-body px-4 pb-6 pt-4 sm:px-7">
         <header className="grid gap-4 sm:grid-cols-2">
           <div className="flex gap-4">
@@ -57,7 +57,7 @@ function Sheet({ quote, customer, request }) {
 
         <section className="mt-4 grid gap-5 sm:grid-cols-[1.1fr_0.9fr]">
           <div>
-            <p className="border-b-[3px] border-[#d9d9d9] pb-0.5 text-[10px] font-bold tracking-wide text-[#2f5597]">{t("profile.quote.for").toUpperCase()}</p>
+            <p className="border-b-[3px] border-[#d9d9d9] pb-0.5 text-[10px] font-bold tracking-wide text-[#15718F]">{t("profile.quote.for").toUpperCase()}</p>
             <p className="mt-1 text-[13px] font-bold">{customer}</p>
           </div>
           <dl className="space-y-1 sm:pt-5">
@@ -86,7 +86,7 @@ function Sheet({ quote, customer, request }) {
                     <div className="min-w-0"><strong>{l.reference}</strong> {l.name}
                       {l.leadTime && <span className="block text-[10.5px] text-[#555]">{t("profile.quote.leadTime")} {l.leadTime}</span>}
                       {l.note && <span className="block text-[10.5px] text-[#555]">{l.note}</span>}
-                      {l.optional && <span className="block text-[10.5px] font-semibold text-[#2f5597]">{t("profile.quote.option")}</span>}</div>
+                      {l.optional && <span className="block text-[10.5px] font-semibold text-[#15718F]">{t("profile.quote.option")}</span>}</div>
                   </div></td>
                   <td className="px-1.5 py-1 text-center tabular-nums">{l.quantity}</td>
                   <td className="px-1.5 py-1 text-right tabular-nums">{l.unitPrice == null ? "—" : money(l.unitPrice)}{l.discountPct ? <span className="block text-[10px] text-[#777]">−{l.discountPct} %</span> : null}</td>
@@ -108,11 +108,11 @@ function Sheet({ quote, customer, request }) {
             <div className="flex justify-between border-b border-[#bfbfbf] py-0.5"><dt className="font-bold uppercase">{t("profile.quote.vat")} {quote.vatRate ? `${quote.vatRate} %` : ""}</dt><dd className="tabular-nums">{money(quote.vatAmount)} CFA</dd></div>
             <div className="flex justify-between border-b border-[#bfbfbf] bg-[#f2f2f2] py-0.5 font-bold"><dt className="uppercase">{t("profile.quote.total")}</dt><dd className="tabular-nums">{money(quote.total)} CFA</dd></div>
             <div className="flex justify-between border-b border-[#bfbfbf] py-0.5"><dt className="font-bold">{t("profile.quote.deposit")}</dt><dd className="tabular-nums">{money(quote.acompte)}</dd></div>
-            <div className="total-due mt-1 flex justify-between rounded-sm bg-[#1f3864] px-2 py-1.5 text-[13px] font-bold text-white"><dt>{t("profile.quote.remaining")}</dt><dd className="tabular-nums">{money(quote.remaining ?? quote.total)} CFA</dd></div>
+            <div className="total-due mt-1 flex justify-between rounded-sm bg-[#0F1A2D] px-2 py-1.5 text-[13px] font-bold text-white"><dt>{t("profile.quote.remaining")}</dt><dd className="tabular-nums">{money(quote.remaining ?? quote.total)} CFA</dd></div>
           </dl>
         </div>
       </div>
-      <div className="band flex" aria-hidden="true"><i style={{ borderTopColor: "#8faadc" }} /><i style={{ borderTopColor: "#2f5597" }} /><i style={{ borderTopColor: "#1f3864" }} /></div>
+      <div className="band flex" aria-hidden="true"><i style={{ borderTopColor: "#A9D8EE" }} /><i style={{ borderTopColor: "#76B6D4" }} /><i style={{ borderTopColor: "#0F1A2D" }} /></div>
 
       {(quote.annexes ?? []).map((a, i) => (
         <section key={i} className="annex border-t border-dashed border-gray-300 p-4 text-center sm:p-6">

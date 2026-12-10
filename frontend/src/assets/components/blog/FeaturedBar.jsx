@@ -13,7 +13,7 @@ export default function FeaturedBar() {
   return (
     <div className="bg-night text-white">
       <div className="mx-auto flex max-w-[1500px] items-center gap-3 px-4 py-1.5 text-sm lg:px-6">
-        <span className="shrink-0 rounded-full bg-action px-3 py-0.5 text-xs font-bold uppercase tracking-wide text-black">{t("blog.featured")}</span>
+        <span className="shrink-0 rounded-full bg-action px-3 py-0.5 text-xs font-bold uppercase tracking-wide text-night">{t("blog.featured")}</span>
         <Link to={postPath(a.slug)} className="truncate font-medium hover:text-action hover:underline">{a.title}</Link>
       </div>
     </div>

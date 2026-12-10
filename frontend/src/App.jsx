@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from "react";
-import { Routes, Route, Link } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 import { I18nProvider } from "./assets/i18n/I18nProvider.jsx";
 import { useI18n } from "./assets/i18n/i18nContext.js";
 import { NotificationProvider } from "./assets/configurations/NotificationProvider.jsx";
@@ -13,6 +13,8 @@ const Sign = lazy(() => import("./assets/pages/sign.jsx"));
 const Reset = lazy(() => import("./assets/pages/reset.jsx"));
 const Contact = lazy(() => import("./assets/pages/contact.jsx"));
 const Basket = lazy(() => import("./assets/pages/basket.jsx"));
+const Checkout = lazy(() => import("./assets/pages/checkout.jsx"));
+const OrderConfirmation = lazy(() => import("./assets/pages/orderConfirmation.jsx"));
 const Category = lazy(() => import("./assets/pages/category.jsx"));
 const Card = lazy(() => import("./assets/pages/productDetail.jsx"));
 const Home = lazy(() => import("./assets/pages/home.jsx"));
@@ -29,22 +31,7 @@ const InfoPage = lazy(() => import("./assets/pages/info.jsx"));
 const Brands = lazy(() => import("./assets/pages/brands.jsx"));
 const Blog = lazy(() => import("./assets/pages/blog.jsx"));
 const BlogPost = lazy(() => import("./assets/pages/blogDetail.jsx"));
-
-function NotFound() {
-  const { t } = useI18n();
-  useEffect(() => {
-    document.title = t("meta.notFound");
-  }, [t]);
-  return (
-    <div className="mx-2.5 mt-2.5 rounded-[4px] bg-white p-10 text-center shadow-card">
-      <h1 className="text-[40px] font-bold">{t("notFound.title")}</h1>
-      <p className="mt-2">{t("notFound.text")}</p>
-      <Link to="/" className="mt-6 inline-flex rounded-[3px] bg-action px-5 py-2.5 font-bold hover:bg-action-dark">
-        {t("notFound.home")} <span aria-hidden="true">&nbsp;→</span>
-      </Link>
-    </div>
-  );
-}
+const NotFound = lazy(() => import("./assets/pages/notFound.jsx"));
 
 function PageLoader() {
   const { t } = useI18n();
@@ -73,6 +60,8 @@ function App() {
               <Route path="/verify-email" element={<VerifyEmail />} />
               <Route path="/confirm-email-change" element={<ConfirmEmailChange />} />
               <Route path="/basket" element={<Basket />} />
+              <Route path="/checkout" element={<Checkout />} />
+              <Route path="/commande/:id" element={<OrderConfirmation />} />
               <Route path="/category" element={<Category />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/card" element={<Card />} />

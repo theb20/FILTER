@@ -9,7 +9,7 @@ import { badge, btnDark, btnGhost, btnPrimary, fmtDate } from "./ui.js";
 const xof = (lang, n) => `${new Intl.NumberFormat(lang).format(n)} F CFA`;
 
 const STATUS_TONE = {
-  pending: "bg-blue-50 text-blue-800",
+  pending: "bg-info text-link",
   awaiting_confirmation: "bg-amber-50 text-amber-800",
   succeeded: "bg-green-50 text-green-800",
   failed: "bg-red-50 text-red-700",

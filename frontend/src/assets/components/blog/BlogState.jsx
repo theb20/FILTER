@@ -12,9 +12,9 @@ export default function BlogState({ kind, onRetry, resetTo = "/blog" }) {
       <h3 className="mt-3 text-[20px] font-semibold">{t(`blog.${kind}.title`)}</h3>
       <p className="mt-1 text-gray-700">{t(`blog.${kind}.text`)}</p>
       {kind === "error" ? (
-        <button type="button" onClick={onRetry} className="mt-4 rounded-[3px] bg-action px-5 py-2.5 font-bold hover:bg-action-dark">{t("blog.error.retry")}</button>
+        <button type="button" onClick={onRetry} className="mt-4 rounded-[6px] btn-brand px-5 py-2.5 font-bold ">{t("blog.error.retry")}</button>
       ) : (
-        <Link to={resetTo} className="mt-4 inline-flex rounded-[3px] bg-action px-5 py-2.5 font-bold hover:bg-action-dark">{t("blog.empty.reset")}</Link>
+        <Link to={resetTo} className="mt-4 inline-flex rounded-[6px] btn-brand px-5 py-2.5 font-bold ">{t("blog.empty.reset")}</Link>
       )}
     </div>
   );

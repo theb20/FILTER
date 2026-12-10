@@ -19,6 +19,9 @@ routes:
   path: /auth/logout-all
   rpc: identity.LogoutAll
 - method: GET
+  path: /auth/oauth/providers
+  rpc: identity.ListOAuthProviders
+- method: GET
   path: /auth/oauth/{provider}/start
   rpc: identity.StartOAuth
 - method: GET
@@ -490,6 +493,21 @@ routes:
   path: /admin/home-partners/{id}
   rpc: contentadmin.DeleteDocument
 - method: GET
+  path: /admin/offers
+  rpc: contentadmin.ListDocuments
+- method: GET
+  path: /admin/offers/{id}
+  rpc: contentadmin.GetDocument
+- method: POST
+  path: /admin/offers
+  rpc: contentadmin.CreateDocument
+- method: PUT
+  path: /admin/offers/{id}
+  rpc: contentadmin.UpdateDocument
+- method: DELETE
+  path: /admin/offers/{id}
+  rpc: contentadmin.DeleteDocument
+- method: GET
   path: /admin/hero-cards
   rpc: contentadmin.ListDocuments
 - method: GET
@@ -767,6 +785,12 @@ routes:
   rpc: contentadmin.ListDocuments
 - method: GET
   path: /home-partners
+  rpc: contentadmin.ListDocuments
+- method: GET
+  path: /offers
+  rpc: contentadmin.ListDocuments
+- method: GET
+  path: /review-ratings
   rpc: contentadmin.ListDocuments
 - method: GET
   path: /pages/{slug}

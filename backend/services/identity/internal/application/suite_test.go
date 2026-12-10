@@ -59,6 +59,7 @@ func TestSuite(t *testing.T) {
 		{"OAuthNouveauCompteEtReconnexion", testOAuthNouveauCompteEtReconnexion},
 		{"OAuthLiaisonSeulementSiAdresseVerifiee", testOAuthLiaisonSeulementSiAdresseVerifiee},
 		{"OAuthRefusDesFalsifications", testOAuthRefusDesFalsifications},
+		{"OAuthFournisseursDisponibles", testOAuthFournisseursDisponibles},
 		{"ReglagesParDefautEtValidation", testReglagesParDefautEtValidation},
 		{"ReglagesModifiesAppliquesEtAudites", testReglagesModifiesAppliquesEtAudites},
 		{"PreferencesDefautsEtValidation", testPreferencesDefautsEtValidation},

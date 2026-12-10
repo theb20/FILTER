@@ -30,11 +30,11 @@ export default function ConfirmEmailChange() {
 
   return (
     <div className="mx-2.5 mt-2.5 flex justify-center py-16">
-      <section className="w-full max-w-md rounded-[4px] bg-white p-8 text-center shadow-card" aria-live="polite">
+      <section className="w-full max-w-md rounded-[6px] bg-white p-8 text-center shadow-card" aria-live="polite">
         <h1 className="text-[28px] font-bold">{t(`emailChange.${state}.title`)}</h1>
         <p className="mt-3 text-gray-700">{t(`emailChange.${state}.text`)}</p>
         {state !== "pending" && (
-          <Link to="/sign" className="mt-6 inline-flex rounded-[3px] bg-action px-5 py-2.5 font-bold hover:bg-action-dark">
+          <Link to="/sign" className="mt-6 inline-flex rounded-[6px] btn-brand px-5 py-2.5 font-bold ">
             {t("reset.backSign")}
           </Link>
         )}

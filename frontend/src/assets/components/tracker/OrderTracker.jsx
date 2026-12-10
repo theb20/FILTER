@@ -134,7 +134,7 @@ export default function OrderTracker({ steps, current, title, titleAccent, meta 
     return () => st.kill();
   }, [cur, done, onView]);
 
-  const accent = tone === "green" ? "#16a34a" : "#1478f0";
+  const accent = tone === "green" ? "#16a34a" : "#1B6E96";
   const idle = "#c3d7e3";
 
   return (
@@ -176,11 +176,14 @@ export default function OrderTracker({ steps, current, title, titleAccent, meta 
         </div>
 
         {/* Étapes : icône + libellé */}
-        <ul className="mt-7 grid" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+        <ul
+          className="mt-7 grid grid-cols-1 gap-y-5 sm:gap-y-0 sm:[grid-template-columns:repeat(var(--tracker-cols),minmax(0,1fr))]"
+          style={{ "--tracker-cols": steps.length }}
+        >
           {steps.map((s, i) => (
-            <li key={s.key} data-label className={`flex gap-3 ${described ? "items-start justify-start pr-4" : `items-center ${i === 0 ? "justify-start" : i === last ? "justify-end" : "justify-center"}`} ${i <= cur ? "" : "opacity-60"}`}>
+            <li key={s.key} data-label className={`flex gap-3 ${described ? "items-start justify-start sm:pr-4" : `items-center justify-start ${i === 0 ? "sm:justify-start" : i === last ? "sm:justify-end" : "sm:justify-center"}`} ${i <= cur ? "" : "opacity-60"}`}>
               <span data-icon {...(i === cur ? { "data-active-icon": "" } : {})} className="flex h-14 w-14 shrink-0 items-center justify-center"><s.Icon size={52} /></span>
-              <span className={described ? "min-w-0" : `max-w-[6.5rem] text-[13px] leading-tight ${i === cur ? "font-bold text-night" : "text-gray-600"}`}>
+              <span className={described ? "min-w-0" : `max-w-none sm:max-w-[6.5rem] text-[13px] leading-tight ${i === cur ? "font-bold text-night" : "text-gray-600"}`}>
                 {described ? (<><strong className="block text-[16px] font-bold leading-tight text-night">{s.label}</strong><span className="mt-1 block text-[13.5px] leading-snug text-gray-500">{s.desc}</span></>) : s.label}
               </span>
               

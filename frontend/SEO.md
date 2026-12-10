@@ -76,6 +76,11 @@ firebase deploy --only hosting                           # par la personne habil
 Le pré-rendu lit l'API publique (lecture seule) : à relancer après chaque publication importante (produits, articles,
 pages). Il échoue (code 1) si aucune page n'a pu être pré-rendue : ne pas déployer dans ce cas.
 
+**Garde-fou** : `firebase.json` réécrit toute adresse non pré-rendue vers `/app.html`. Si ce fichier manque, TOUTES les
+pages répondent « Page Not Found » (seule l'accueil survit, car `index.html` est un fichier réel). `vite.config.js`
+écrit donc `app.html` à la fin de CHAQUE build : un déploiement fait avec `npm run build` perd le pré-rendu, mais le
+site reste entièrement navigable. `build:seo` reste la commande de déploiement.
+
 Après déploiement : vérifier `https://expertises-services-holding.com/robots.txt`, `/sitemap.xml`, l'absence de
 `noindex` dans le code source de l'accueil, puis déclarer le domaine et le sitemap dans la Google Search Console.
 

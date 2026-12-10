@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -50,6 +51,7 @@ type Service struct {
 	UoW           UnitOfWork
 	Keys          map[string]*jwtx.KeySet // une clé par audience
 	Settings      SettingsProvider
+	Log           *slog.Logger // journal technique ; nil = silence (tests)
 	Now           func() time.Time
 	NewID         func() string
 

@@ -7,8 +7,16 @@ import { cached, getJson } from "./catalog.js";
 export const fetchHeroCards = () => cached("hero-cards", () => getJson("/hero-cards"));
 /** Partenaires de l'accueil (logos) : Contenu du site › Partenaires. */
 export const fetchPartners = () => cached("partners", () => getJson("/home-partners"));
-/** Textes modifiables de l'accueil (section secteurs) : Contenu du site › Textes de l'accueil. @returns {Promise<Record<string, Record<string, string>>>} */
+/**
+ * Réglages de l'accueil : textes par langue (section secteurs, bandeau coupon), code promo affiché et rayon mis en avant.
+ * Contenu du site › Textes de l'accueil.
+ * @returns {Promise<Record<string, any>>}
+ */
 export const fetchHomeSettings = () => cached("home-settings", () => getJson("/home-settings"));
+/** Offres en cours (offre de la semaine, bonnes affaires, prix barrés) : Contenu du site › Offres. @returns {Promise<import("./storefront.js").Offer[]>} */
+export const fetchOffers = () => cached("offers", () => getJson("/offers"));
+/** Note moyenne des produits ayant des avis publiés. @returns {Promise<{ productId: string, average: number, count: number }[]>} */
+export const fetchRatings = () => cached("review-ratings", () => getJson("/review-ratings"));
 export const fetchFaq = () => cached("faq", () => getJson("/faq"));
 
 /** Page légale ou éditoriale publiée, ou null si elle n'existe pas (encore). @param {string} slug */

@@ -151,6 +151,13 @@ message LogoutAllRequest {
 
 message LogoutAllResponse {}
 
+message ListOAuthProvidersRequest {}
+
+message ListOAuthProvidersResponse {
+  // Fournisseurs dont les identifiants sont configurés sur ce déploiement (ex. « google »).
+  repeated string providers = 1;
+}
+
 message StartOAuthRequest {
   string provider = 1;
   string redirect_uri = 2;
@@ -829,6 +836,8 @@ service IdentityService {
   rpc Logout(LogoutRequest) returns (LogoutResponse);
   // Révoque toutes les familles de jetons. Aussi appelé après changement ou réinitialisation du mot de passe.
   rpc LogoutAll(LogoutAllRequest) returns (LogoutAllResponse);
+  // Fournisseurs réellement utilisables : le site n'affiche un bouton que pour ceux-ci et ne sonde donc plus StartOAuth.
+  rpc ListOAuthProviders(ListOAuthProvidersRequest) returns (ListOAuthProvidersResponse);
   // state, PKCE (S256) et nonce OBLIGATOIRES, générés côté serveur. `binding` : valeur du cookie ff_oauth (anti fabrication de connexion). redirect_uri vérifié contre la liste blanche.
   rpc StartOAuth(StartOAuthRequest) returns (StartOAuthResponse);
   // Vérifie state + liaison, échange avec le code_verifier PKCE, valide le jeton d'identité (signature, iss, aud, exp, nonce, email_verified). Liaison à un compte existant seulement si son e-mail est vérifié.

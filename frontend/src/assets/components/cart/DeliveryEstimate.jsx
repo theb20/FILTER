@@ -13,7 +13,7 @@ export default function DeliveryEstimate({ zones, zoneId, window, onChange }) {
         id={id}
         value={zoneId}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 w-full rounded-[3px] border border-gray-300 bg-white px-3 py-2"
+        className="mt-1 w-full rounded-[6px] border border-gray-300 bg-white px-3 py-2"
       >
         {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
       </select>

@@ -9,7 +9,7 @@ const show = (a) => (typeof a.value === "boolean" ? (a.value ? "✓" : "✗") : 
 
 const Chips = ({ items }) => (
   <ul className="flex flex-wrap gap-2">
-    {items.map((x) => <li key={x} className="rounded-[4px] bg-gray-100 px-2.5 py-1 text-[13px] text-gray-800">{x}</li>)}
+    {items.map((x) => <li key={x} className="rounded-[6px] bg-gray-100 px-2.5 py-1 text-[13px] text-gray-800">{x}</li>)}
   </ul>
 );
 

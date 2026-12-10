@@ -67,9 +67,9 @@ export default function WebResult() {
 
   if (!hit) {
     return (
-      <div className="mx-2.5 mt-2.5 rounded-[4px] bg-white p-8 text-center shadow-card">
+      <div className="mx-2.5 mt-2.5 rounded-[6px] bg-white p-8 text-center shadow-card">
         <p className="text-gray-700">{t("web.detail.lost")}</p>
-        <button type="button" onClick={() => navigate(-1)} className="mt-4 inline-flex items-center gap-2 rounded-[3px] bg-night px-5 py-2.5 font-bold text-white hover:bg-navy">{t("web.detail.back")}</button>
+        <button type="button" onClick={() => navigate(-1)} className="mt-4 inline-flex items-center gap-2 rounded-[6px] bg-night px-5 py-2.5 font-bold text-white hover:bg-navy">{t("web.detail.back")}</button>
       </div>
     );
   }
@@ -104,7 +104,7 @@ export default function WebResult() {
     [t("web.detail.spec.origin"), hit.url],
   ].filter(([, v]) => v);
 
-  const panel = "rounded-[4px] bg-white shadow-card";
+  const panel = "rounded-[6px] bg-white shadow-card";
   return (
     <div className="mx-2.5 mt-2.5 space-y-2.5 pb-2.5">
       {/* 1. Fil d'Ariane */}
@@ -132,7 +132,7 @@ export default function WebResult() {
                 <li key={i}>
                   <button type="button" onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onClick={() => setActive(i)}
                     aria-label={`${t("web.detail.photo")} ${i + 1}`} aria-current={i === active}
-                    className={`flex h-[64px] w-full items-center justify-center overflow-hidden rounded-[4px] bg-gray-50 ring-1 transition ${i === active ? "ring-2 ring-action" : "ring-gray-200 hover:ring-night/40"}`}>
+                    className={`flex h-[64px] w-full items-center justify-center overflow-hidden rounded-[6px] bg-gray-50 ring-1 transition ${i === active ? "ring-2 ring-action" : "ring-gray-200 hover:ring-night/40"}`}>
                     <img src={im.url} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
                   </button>
                 </li>
@@ -173,10 +173,10 @@ export default function WebResult() {
 
           {/* bandeau de repères, à la place des avis et des ventes */}
           <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[12.5px]">
-            <span className="rounded-[3px] bg-action px-2 py-0.5 font-bold text-black">{t("web.detail.webResult")}</span>
+            <span className="rounded-[6px] bg-action px-2 py-0.5 font-bold text-night">{t("web.detail.webResult")}</span>
             {rank >= 0 && all.length > 0 && <span className="text-gray-600">{t("web.detail.rank", { n: rank + 1, total: all.length })}</span>}
             {reference && (
-              <button type="button" onClick={copyRef} className="inline-flex items-center gap-1.5 rounded-[3px] border border-gray-300 px-2 py-0.5 font-medium text-gray-700 hover:bg-gray-50">
+              <button type="button" onClick={copyRef} className="inline-flex items-center gap-1.5 rounded-[6px] border border-gray-300 px-2 py-0.5 font-medium text-gray-700 hover:bg-gray-50">
                 {t("web.detail.spec.ref")} <strong className="text-night">{reference}</strong>
                 {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
               </button>
@@ -184,7 +184,7 @@ export default function WebResult() {
           </div>
 
           {/* bloc « prix » : chez nous, le prix vient du devis */}
-          <div className="mt-3 rounded-[6px] bg-[#fff8e1] p-4">
+          <div className="mt-3 rounded-[6px] bg-info p-4">
             <p className="text-[26px] font-extrabold leading-none text-night">{t("price.onQuote")}</p>
             <p className="mt-1.5 text-[13px] text-gray-700">{t("web.detail.noPrice")}</p>
           </div>
@@ -192,7 +192,7 @@ export default function WebResult() {
           {/* quantité puis actions, l'une sous l'autre */}
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <span className="text-[13px] font-medium text-gray-700">{t("web.detail.qty")}</span>
-            <div className="inline-flex items-center rounded-[4px] border border-gray-300">
+            <div className="inline-flex items-center rounded-[6px] border border-gray-300">
               <button type="button" onClick={() => setQty((n) => Math.max(1, n - 1))} aria-label={t("web.detail.less")} className="px-3 py-2 text-gray-600 hover:bg-gray-50"><Minus size={14} aria-hidden="true" /></button>
               <input type="number" min={1} max={100000} value={qty} aria-label={t("web.detail.qty")}
                 onChange={(e) => setQty(Math.max(1, Math.min(100000, Math.round(Number(e.target.value) || 1))))}
@@ -201,10 +201,10 @@ export default function WebResult() {
             </div>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <Link to={quoteLink} className="inline-flex items-center justify-center gap-2 rounded-[4px] bg-action px-5 py-3 text-[15px] font-bold text-black transition-colors hover:bg-action-dark">
+            <Link to={quoteLink} className="inline-flex items-center justify-center gap-2 rounded-[6px] btn-brand px-5 py-3 text-[15px] font-bold text-night ">
               {t("web.card.quote")} <span aria-hidden="true">→</span>
             </Link>
-            <a href={hit.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center justify-center gap-2 rounded-[4px] border border-night px-5 py-3 text-[15px] font-bold text-night transition-colors hover:bg-night hover:text-white">
+            <a href={hit.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-night px-5 py-3 text-[15px] font-bold text-night transition-colors hover:bg-night hover:text-white">
               {t("web.detail.origin")} <ExternalLink size={14} aria-hidden="true" />
             </a>
           </div>

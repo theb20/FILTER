@@ -106,7 +106,7 @@ function GuideStep({ type, onDone }) {
           <ChevronLeft size={16} aria-hidden="true" /> {t("welcome.guide.prev")}
         </button>
         {last ? (
-          <button type="button" onClick={onDone} className="rounded-[8px] bg-action px-5 py-2.5 font-bold text-black hover:bg-action-dark">{t("welcome.guide.finish")}</button>
+          <button type="button" onClick={onDone} className="rounded-[8px] btn-brand px-5 py-2.5 font-bold text-night ">{t("welcome.guide.finish")}</button>
         ) : (
           <button type="button" onClick={() => setI((v) => v + 1)} className="inline-flex items-center gap-1 rounded-[8px] bg-night px-5 py-2.5 font-medium text-white hover:opacity-90">
             {t("welcome.guide.next")} <ChevronRight size={16} aria-hidden="true" />

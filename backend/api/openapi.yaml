@@ -354,6 +354,25 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /auth/oauth/providers:
+    get:
+      operationId: listOAuthProviders
+      tags:
+      - Compte
+      summary: Fournisseurs de connexion réellement disponibles
+      description: 'Liste les fournisseurs que ce déploiement sait utiliser (identifiants configurés). Le site n''affiche un bouton
+        « Continuer avec … » QUE pour ceux-ci : il ne démarre donc jamais un flux voué à l''échec, et n''a plus besoin de sonder
+        `/auth/oauth/{provider}/start` — qui tire un secret (state, PKCE, nonce) et pose un cookie à chaque appel.'
+      security: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthProviders'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /auth/oauth/{provider}/start:
     get:
       operationId: startOAuth
@@ -13935,7 +13954,7 @@ paths:
       operationId: adminHeroCardList
       tags:
       - Admin · Contenu du site
-      summary: 'Lister : Cartes du hero (accueil)'
+      summary: 'Lister : Bannières et boutons flottants'
       parameters:
       - $ref: '#/components/parameters/Query'
       - $ref: '#/components/parameters/Page'
@@ -14209,6 +14228,156 @@ paths:
       tags:
       - Admin · Contenu du site
       summary: 'Supprimer : Partenaire'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '204':
+          description: Succès
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-required-permission: content:write
+  /admin/offers:
+    get:
+      operationId: adminOfferList
+      tags:
+      - Admin · Contenu du site
+      summary: 'Lister : Offres (accueil)'
+      parameters:
+      - $ref: '#/components/parameters/Query'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsOfferPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: content:read
+    post:
+      operationId: adminOfferCreate
+      tags:
+      - Admin · Contenu du site
+      summary: 'Créer : Offre'
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsOfferInput'
+      responses:
+        '201':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsOffer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: content:write
+  /admin/offers/{id}:
+    get:
+      operationId: adminOfferGet
+      tags:
+      - Admin · Contenu du site
+      summary: 'Lire : Offre'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsOffer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-permission: content:read
+    put:
+      operationId: adminOfferUpdate
+      tags:
+      - Admin · Contenu du site
+      summary: 'Modifier : Offre'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsOfferInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsOffer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: content:write
+    delete:
+      operationId: adminOfferDelete
+      tags:
+      - Admin · Contenu du site
+      summary: 'Supprimer : Offre'
       parameters:
       - name: id
         in: path
@@ -16197,7 +16366,7 @@ paths:
       operationId: listHeroCards
       tags:
       - Vitrine · Contenu
-      summary: Cartes du hero de l'accueil
+      summary: Cartes, raccourcis et boutons flottants de l'accueil
       parameters:
       - $ref: '#/components/parameters/AcceptLanguage'
       security: []
@@ -16228,6 +16397,44 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/PublicHomePartner'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /offers:
+    get:
+      operationId: listOffers
+      tags:
+      - Vitrine · Contenu
+      summary: Offres en cours de l'accueil
+      description: Offres publiées dont la période est en cours (début passé ou absent, fin non atteinte), dans l'ordre d'affichage.
+      security: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicOffer'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /review-ratings:
+    get:
+      operationId: listReviewRatings
+      tags:
+      - Vitrine · Contenu
+      summary: Note moyenne des produits
+      description: Une ligne par produit ayant au moins un avis publié.
+      security: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReviewRating'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /pages/{slug}:
@@ -17618,6 +17825,18 @@ components:
         cardKey:
           type: string
           maxLength: 255
+        placement:
+          type: string
+          enum:
+          - hero
+          - promo
+          - side
+          - wide
+          - floating
+          - shortcut
+          description: "Emplacement sur l'accueil : `hero` carrousel (par défaut), `promo` paire de bannières, `side` bannière verticale de la colonne de gauche, `wide` bannière large, `floating` bouton fixe à droite ou `shortcut` raccourci de la deuxième section."
+        eyebrow:
+          $ref: '#/components/schemas/LocalizedText'
         title:
           $ref: '#/components/schemas/LocalizedText'
         text:
@@ -17655,6 +17874,18 @@ components:
         cardKey:
           type: string
           maxLength: 255
+        placement:
+          type: string
+          enum:
+          - hero
+          - promo
+          - side
+          - wide
+          - floating
+          - shortcut
+          description: "Emplacement sur l'accueil : `hero` carrousel (par défaut), `promo` paire de bannières, `side` bannière verticale de la colonne de gauche, `wide` bannière large, `floating` bouton fixe à droite ou `shortcut` raccourci de la deuxième section."
+        eyebrow:
+          $ref: '#/components/schemas/LocalizedText'
         title:
           $ref: '#/components/schemas/LocalizedText'
         text:
@@ -17759,6 +17990,99 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CmsHomePartner'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+      required:
+      - items
+      - page
+      additionalProperties: false
+    CmsOffer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        productId:
+          type: string
+          format: uuid
+        placement:
+          type: string
+          enum:
+          - week
+          - deal
+          description: '`week` : offre de la semaine (colonne de gauche, une seule affichée) ; `deal` : bonnes affaires.'
+        compareAtPrice:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Prix de référence barré, en XOF. Affiché seulement s'il dépasse le prix du produit.
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        sortOrder:
+          type: integer
+          format: int64
+          minimum: 0
+        published:
+          type: boolean
+      required:
+      - id
+      - createdAt
+      - updatedAt
+      - productId
+      - placement
+      - endsAt
+      additionalProperties: false
+    CmsOfferInput:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        placement:
+          type: string
+          enum:
+          - week
+          - deal
+          description: '`week` : offre de la semaine (colonne de gauche, une seule affichée) ; `deal` : bonnes affaires.'
+        compareAtPrice:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Prix de référence barré, en XOF. Affiché seulement s'il dépasse le prix du produit.
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        sortOrder:
+          type: integer
+          format: int64
+          minimum: 0
+        published:
+          type: boolean
+      required:
+      - productId
+      - placement
+      - endsAt
+      additionalProperties: false
+    CmsOfferPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CmsOffer'
         page:
           $ref: '#/components/schemas/PageInfo'
       required:
@@ -18988,6 +19312,18 @@ components:
           $ref: '#/components/schemas/LocalizedText'
         sectorsText:
           $ref: '#/components/schemas/LocalizedText'
+        couponCode:
+          type: string
+          maxLength: 64
+          description: Code promo affiché dans le bandeau de l'accueil ; le bandeau est masqué si le code n'est pas actif.
+        couponTitle:
+          $ref: '#/components/schemas/LocalizedText'
+        couponText:
+          $ref: '#/components/schemas/LocalizedText'
+        spotlightCategory:
+          type: string
+          maxLength: 255
+          description: Slug de la catégorie dont les produits sont présentés en bas de l'accueil.
       additionalProperties: false
     WebImage:
       type: object
@@ -19100,6 +19436,17 @@ components:
           format: uuid
         key:
           type: string
+        placement:
+          type: string
+          enum:
+          - hero
+          - promo
+          - side
+          - wide
+          - floating
+          - shortcut
+        eyebrow:
+          type: string
         title:
           type: string
         text:
@@ -19135,6 +19482,53 @@ components:
       - id
       - name
       - logoUrl
+      additionalProperties: false
+    PublicOffer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        placement:
+          type: string
+          enum:
+          - week
+          - deal
+        compareAtPrice:
+          type: integer
+          format: int64
+          description: Prix de référence barré, en XOF.
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - productId
+      - placement
+      - endsAt
+      additionalProperties: false
+    ReviewRating:
+      type: object
+      properties:
+        productId:
+          type: string
+          format: uuid
+        average:
+          type: number
+          description: Moyenne des notes publiées, arrondie au dixième.
+        count:
+          type: integer
+          format: int64
+      required:
+      - productId
+      - average
+      - count
       additionalProperties: false
     PublicFaqItem:
       type: object
@@ -21083,6 +21477,19 @@ components:
       - hits
       - facets
       - page
+      additionalProperties: false
+    OAuthProviders:
+      type: object
+      description: Fournisseurs disponibles. Un fournisseur absent de la liste n'est pas configuré sur ce déploiement.
+      properties:
+        providers:
+          type: array
+          items:
+            type: string
+            enum:
+            - google
+      required:
+      - providers
       additionalProperties: false
     Suggestion:
       type: object

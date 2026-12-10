@@ -156,6 +156,10 @@ func (s *Server) ResetPassword(ctx context.Context, r *identityv1.ResetPasswordR
 
 // ── connexion via un fournisseur ──
 
+func (s *Server) ListOAuthProviders(_ context.Context, _ *identityv1.ListOAuthProvidersRequest) (*identityv1.ListOAuthProvidersResponse, error) {
+	return &identityv1.ListOAuthProvidersResponse{Providers: s.Svc.OAuthProviders()}, nil
+}
+
 func (s *Server) StartOAuth(ctx context.Context, r *identityv1.StartOAuthRequest) (*identityv1.StartOAuthResponse, error) {
 	u, state, bind, ttl, err := s.Svc.OAuthStart(ctx, r.GetProvider(), r.GetRedirectUri())
 	if err != nil {

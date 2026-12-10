@@ -31,10 +31,10 @@ export default function WebResultCard({ hit }) {
         </h3>
         {hit.description && <p className="mt-2 line-clamp-3 text-[13.5px] leading-snug text-gray-600">{hit.description}</p>}
         <div className="mt-4 flex flex-wrap items-center gap-2 pt-1">
-          <Link to={detail} state={{ hit }} onClick={open} className="inline-flex items-center gap-1.5 rounded-[3px] bg-action px-4 py-2 text-[14px] font-bold text-black transition-colors hover:bg-action-dark">
+          <Link to={detail} state={{ hit }} onClick={open} className="inline-flex items-center gap-1.5 rounded-[6px] btn-brand px-4 py-2 text-[14px] font-bold text-night ">
             {t("web.card.see")} <span aria-hidden="true">→</span>
           </Link>
-          <Link to={quoteLink} className="inline-flex items-center gap-1.5 rounded-[3px] border border-gray-300 px-3 py-2 text-[13.5px] font-medium text-gray-700 hover:bg-gray-50">
+          <Link to={quoteLink} className="inline-flex items-center gap-1.5 rounded-[6px] border border-gray-300 px-3 py-2 text-[13.5px] font-medium text-gray-700 hover:bg-gray-50">
             {t("web.card.quote")}
           </Link>
         </div>

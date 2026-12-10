@@ -32,7 +32,7 @@ export default function VariantSelector({ groups, onSelect }) {
                 return (
                   <li key={o.id}>
                     <button type="button" disabled={off} aria-pressed={selected} onClick={() => onSelect?.(g.key, o.id)}
-                      className={`rounded-[4px] px-3 py-1.5 text-[13px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-night ${
+                      className={`rounded-[6px] px-3 py-1.5 text-[13px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-night ${
                         off ? "cursor-not-allowed bg-gray-100 text-gray-400 line-through"
                         : selected ? "border-[1.5px] border-night bg-white font-semibold text-night"
                         : "border-[1.5px] border-transparent bg-gray-100 text-gray-800 hover:border-gray-400"}`}>

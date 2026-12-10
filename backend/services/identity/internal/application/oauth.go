@@ -85,6 +85,15 @@ func (s *Service) redirectAllowed(u string) bool {
 	return false
 }
 
+// OAuthProviders : fournisseurs réellement utilisables sur ce déploiement (identifiants présents). Le site n'affiche
+// un bouton que pour ceux-ci ; il n'a donc plus à sonder OAuthStart, qui tire un secret et pose un cookie à chaque appel.
+func (s *Service) OAuthProviders() []string {
+	if s.OAuthCfg.Google == nil || s.Secrets == nil {
+		return []string{}
+	}
+	return []string{providerGoogle}
+}
+
 // OAuthStart prépare la redirection vers Google. `binding` est un secret scellé que le gateway pose en cookie (ff_oauth).
 func (s *Service) OAuthStart(_ context.Context, provider, redirectURI string) (authURL, state, bind string, ttl time.Duration, err error) {
 	if provider != providerGoogle || s.OAuthCfg.Google == nil {
@@ -129,43 +138,64 @@ func (s *Service) OAuthComplete(ctx context.Context, provider, code, state, bind
 	if len(s.OAuthCfg.AllowedRedirects) > 0 {
 		fallback = s.OAuthCfg.AllowedRedirects[0]
 	}
-	fail := func(redirect string) *OAuthResult {
+	// Le visiteur ne voit qu'un message générique (on ne renseigne pas un attaquant) ; l'exploitant, lui, a besoin de
+	// savoir POURQUOI : chaque refus est journalisé avec son motif. Jamais de secret ni d'adresse e-mail dans le journal.
+	fail := func(redirect, raison string, err error) *OAuthResult {
 		if redirect == "" {
 			redirect = fallback
+		}
+		if s.Log != nil {
+			s.Log.Warn("connexion Google refusée", "raison", raison, "detail", errText(err))
 		}
 		return &OAuthResult{RedirectURI: redirect, Failed: true}
 	}
 	if provider != providerGoogle || s.OAuthCfg.Google == nil || s.Secrets == nil {
-		return fail("")
+		return fail("", "fournisseur non configuré", nil)
 	}
 	sealed, err := base64.RawURLEncoding.DecodeString(bind)
 	if err != nil {
-		return fail("")
+		return fail("", "cookie de liaison illisible (absent ou tronqué)", err)
 	}
 	raw, err := s.Secrets.Open(sealed, "oauth-binding")
 	var b binding
-	if err != nil || json.Unmarshal(raw, &b) != nil || !s.redirectAllowed(b.Redirect) {
-		return fail("")
+	if err != nil || json.Unmarshal(raw, &b) != nil {
+		return fail("", "cookie de liaison invalide (clé de chiffrement changée ?)", err)
 	}
-	if s.Now().Unix() > b.Exp || state == "" || state != b.State || code == "" {
-		return fail(b.Redirect)
+	if !s.redirectAllowed(b.Redirect) {
+		return fail("", "adresse de retour hors liste blanche (OAUTH_REDIRECT_URIS)", nil)
+	}
+	switch {
+	case s.Now().Unix() > b.Exp:
+		return fail(b.Redirect, "liaison expirée (plus de 10 minutes)", nil)
+	case state == "" || state != b.State:
+		return fail(b.Redirect, "state ne correspond pas au cookie", nil)
+	case code == "":
+		return fail(b.Redirect, "aucun code reçu (refus de l'utilisateur ou erreur Google)", nil)
 	}
 	claims, err := s.googleIdentity(ctx, code, b)
 	if err != nil {
-		return fail(b.Redirect)
+		return fail(b.Redirect, "échange du code ou jeton d'identité refusé", err)
 	}
 	userID, err := s.oauthUser(ctx, claims)
 	if err != nil {
-		return fail(b.Redirect)
+		return fail(b.Redirect, "compte local inutilisable", err)
 	}
 	plain, hash, err := domain.NewOpaqueToken()
 	if err != nil {
-		return fail(b.Redirect)
+		return fail(b.Redirect, "tirage du code d'échange impossible", err)
 	}
 	if err := s.Tokens.Put(ctx, &domain.OneTimeToken{Hash: hash, Purpose: domain.PurposeOAuthExchange, UserID: userID, ExpiresAt: s.Now().Add(oauthExchangeTTL)}); err != nil {
-		return fail(b.Redirect)
+		return fail(b.Redirect, "enregistrement du code d'échange impossible", err)
 	}
 	return &OAuthResult{ExchangeCode: plain, RedirectURI: b.Redirect}
+}
+
+// errText : texte d'une erreur, vide si nil (le journal reste lisible).
+func errText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }
 
 type googleClaims struct {
@@ -222,10 +252,14 @@ func (s *Service) googleIdentity(ctx context.Context, code string, b binding) (*
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	var tok struct {
-		IDToken string `json:"id_token"`
+		IDToken   string `json:"id_token"`
+		Err       string `json:"error"`
+		ErrDetail string `json:"error_description"`
 	}
 	if res.StatusCode != http.StatusOK || json.Unmarshal(body, &tok) != nil || tok.IDToken == "" {
-		return nil, errors.New("échange du code refusé")
+		// Le motif de Google (invalid_grant, invalid_client, redirect_uri_mismatch…) est la seule information
+		// exploitable ici ; il ne contient aucun secret. Le corps brut n'est jamais journalisé.
+		return nil, fmt.Errorf("échange du code refusé (HTTP %d, %s %s)", res.StatusCode, tok.Err, tok.ErrDetail)
 	}
 	c, err := s.verifyIDToken(ctx, tok.IDToken)
 	if err != nil {

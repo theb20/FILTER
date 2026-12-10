@@ -44,14 +44,14 @@ export default function ProductDetail() {
 
   if (status === "loading") {
     // Hauteur réservée : sans elle, le pied de page s'affiche puis est repoussé par la fiche (décalage mesuré : CLS 0,63).
-    return <div className="mx-2.5 mt-2.5 min-h-[120vh] rounded-[4px] bg-white p-10 text-center shadow-card" role="status">{t("data.loading")}</div>;
+    return <div className="mx-2.5 mt-2.5 min-h-[120vh] rounded-[6px] bg-white p-10 text-center shadow-card" role="status">{t("data.loading")}</div>;
   }
   if (!product) {
     return (
-      <div className="mx-2.5 mt-2.5 rounded-[4px] bg-white p-10 text-center shadow-card">
+      <div className="mx-2.5 mt-2.5 rounded-[6px] bg-white p-10 text-center shadow-card">
         <h1 className="text-[32px] font-bold">{t("prod.notFound")}</h1>
         <p className="mt-2">{t("prod.notFound.text")}</p>
-        <Link to="/category" className="mt-6 inline-flex rounded-[3px] bg-action px-5 py-2.5 font-bold hover:bg-action-dark">
+        <Link to="/category" className="mt-6 inline-flex rounded-[6px] btn-brand px-5 py-2.5 font-bold ">
           {t("cart.browse")} <span aria-hidden="true">&nbsp;→</span>
         </Link>
       </div>

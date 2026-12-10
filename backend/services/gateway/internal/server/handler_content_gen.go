@@ -150,6 +150,53 @@ func (h *handler) AdminHomePartnerDelete(ctx context.Context, p api.AdminHomePar
 	return &api.AdminHomePartnerDeleteNoContent{}, nil
 }
 
+func (h *handler) AdminOfferList(ctx context.Context, p api.AdminOfferListParams) (api.AdminOfferListRes, error) {
+	docs, pg, err := h.contentList(ctx, "offer", p.Q.Or(""), nil, p.Page, p.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	out := &api.CmsOfferPage{Items: make([]api.CmsOffer, 0, len(docs)), Page: toPageInfo(pg)}
+	for _, d := range docs {
+		v, err := decodeDoc[api.CmsOffer](d)
+		if err != nil {
+			return nil, err
+		}
+		out.Items = append(out.Items, *v)
+	}
+	return out, nil
+}
+
+func (h *handler) AdminOfferCreate(ctx context.Context, req *api.CmsOfferInput) (api.AdminOfferCreateRes, error) {
+	d, err := h.contentCreate(ctx, "offer", req, nil)
+	if err != nil {
+		return nil, err
+	}
+	return decodeDoc[api.CmsOffer](d)
+}
+
+func (h *handler) AdminOfferGet(ctx context.Context, p api.AdminOfferGetParams) (api.AdminOfferGetRes, error) {
+	d, err := h.contentGet(ctx, "offer", p.ID.String())
+	if err != nil {
+		return nil, err
+	}
+	return decodeDoc[api.CmsOffer](d)
+}
+
+func (h *handler) AdminOfferUpdate(ctx context.Context, req *api.CmsOfferInput, p api.AdminOfferUpdateParams) (api.AdminOfferUpdateRes, error) {
+	d, err := h.contentUpdate(ctx, "offer", p.ID.String(), req, true, nil)
+	if err != nil {
+		return nil, err
+	}
+	return decodeDoc[api.CmsOffer](d)
+}
+
+func (h *handler) AdminOfferDelete(ctx context.Context, p api.AdminOfferDeleteParams) (api.AdminOfferDeleteRes, error) {
+	if err := h.contentDelete(ctx, "offer", p.ID.String()); err != nil {
+		return nil, err
+	}
+	return &api.AdminOfferDeleteNoContent{}, nil
+}
+
 func (h *handler) AdminHeroCardList(ctx context.Context, p api.AdminHeroCardListParams) (api.AdminHeroCardListRes, error) {
 	docs, pg, err := h.contentList(ctx, "hero_card", p.Q.Or(""), nil, p.Page, p.PageSize)
 	if err != nil {

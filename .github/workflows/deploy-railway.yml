@@ -1,0 +1,58 @@
+name: deploy-railway
+
+# Déploie le backend et le backoffice sur Railway (projet content-abundance, environnement production)
+# à chaque push sur main, ou à la main depuis l'onglet Actions. Secret requis : RAILWAY_TOKEN (jeton de PROJET).
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", "backoffice/**", ".github/workflows/deploy-railway.yml"]
+  workflow_dispatch:
+
+concurrency: { group: deploy-railway, cancel-in-progress: false }
+
+env:
+  RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+
+jobs:
+  backend:
+    name: backend · ${{ matrix.svc }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        svc: [identity, sourcing, catalog, content, finance, notification, gateway]
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.26" }
+      - uses: bufbuild/buf-setup-action@v1
+        with: { github_token: "${{ github.token }}" }
+      - name: Outils de génération (versions pinées)
+        run: |
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+          go install github.com/ogen-go/ogen/cmd/ogen@v1.25.0
+          pip install --quiet pyyaml
+      - name: Génération depuis le contrat
+        run: make generate
+      - name: Tests du service
+        working-directory: backend/services/${{ matrix.svc }}
+        run: go test ./...
+      - name: Compilation linux/amd64
+        working-directory: backend/services/${{ matrix.svc }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/img"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/img/app" ./cmd/${{ matrix.svc }}
+          cp ../../deploy/railway/Dockerfile ../../deploy/railway/entrypoint.sh "$RUNNER_TEMP/img/"
+      - name: Déploiement Railway
+        run: npx --yes @railway/cli up "$RUNNER_TEMP/img" --path-as-root --service ff-${{ matrix.svc }} --ci
+
+  backoffice:
+    name: backoffice
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Déploiement Railway
+        run: npx --yes @railway/cli up backoffice --path-as-root --service ff-backoffice --ci

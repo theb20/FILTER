@@ -32,9 +32,9 @@ export default function LoginMap({ points, selected, label }) {
       const on = selected && p.id === selected.id;
       L.circle([p.location.latitude, p.location.longitude], {
         radius: on ? 12000 : 8000,
-        color: on ? "#e0a900" : "#232F3E",
+        color: on ? "#5A9CBC" : "#0F1A2D",
         weight: on ? 3 : 1.5,
-        fillColor: on ? "#F7BE14" : "#0275C8",
+        fillColor: on ? "#76B6D4" : "#1B6E96",
         fillOpacity: on ? 0.45 : 0.18,
       }).addTo(layer.current);
     }

@@ -67,7 +67,7 @@ export default function DeliveryPromise({ product }) {
               {editing && zones.length > 1 && (
                 <select value={zone.id} aria-label={t("cart.zone.label")}
                   onChange={(e) => { setCartZone(e.target.value); setEditing(false); }}
-                  className="mt-1.5 block w-full rounded-[4px] border border-gray-300 bg-white px-2 py-1.5 text-[13px] text-night focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-night">
+                  className="mt-1.5 block w-full rounded-[6px] border border-gray-300 bg-white px-2 py-1.5 text-[13px] text-night focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-night">
                   {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
                 </select>
               )}

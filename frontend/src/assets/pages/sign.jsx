@@ -6,7 +6,7 @@ import AccountForm from "../components/AccountForm.jsx";
 import { useI18n } from "../i18n/i18nContext.js";
 import { useSite } from "../store/siteStore.js";
 import Logo from "../components/Logo.jsx";
-import { startGoogle, useAuth } from "../store/authStore.js";
+import { fetchOAuthProviders, startGoogle, useAuth } from "../store/authStore.js";
 import { usePrivatePage } from "../lib/seo.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,7 +42,9 @@ export default function Sign() {
   const [pending, setPending] = useState(false);
   const [googlePending, setGooglePending] = useState(false);
   const [formError, setFormError] = useState(params.get("error") === "oauth_failed" ? t("auth.err.oauth") : "");
-  const [googleError, setGoogleError] = useState("");
+  // Fournisseurs que le serveur sait réellement utiliser. `null` = on ne sait pas encore : on n'affiche rien
+  // plutôt qu'un bouton qui disparaîtrait sous le curseur.
+  const [providers, setProviders] = useState(/** @type {string[] | null} */ (null));
   const [isLogin, setIsLogin] = useState(true);
   const [accountType, setAccountType] = useState("particulier"); // "particulier" | "entreprise"
   const [data, setData] = useState({ email: "", password: "" });
@@ -80,14 +82,16 @@ export default function Sign() {
     setFormError(t(r.error, { s: r.retryAfter ?? 60 }));
   };
 
-  const onGoogle = async () => {
+  useEffect(() => {
+    let live = true;
+    fetchOAuthProviders().then((list) => live && setProviders(list));
+    return () => { live = false; };
+  }, []);
+
+  // Le bouton n'existe que si Google est configuré : le clic part donc droit chez Google, en un seul appel.
+  const onGoogle = () => {
     setGooglePending(true);
-    setGoogleError("");
-    const r = await startGoogle();
-    if (!r.ok) {
-      setGooglePending(false);
-      setGoogleError(t(r.error));
-    }
+    startGoogle();
   };
 
   const change = (ev) => {
@@ -106,10 +110,10 @@ export default function Sign() {
           className="absolute inset-0 h-full w-full object-cover"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-t from-night via-night/50 to-night/20"
+          className="absolute inset-0 bg-gradient-to-t from-night via-night/60 to-night/45"
           aria-hidden="true"
         />
-        <Logo className="relative p-8 text-xl font-bold" />
+        <Logo className="relative p-8" />
         <div className="relative p-10 xl:p-14">
           <p className="max-w-md text-[34px] font-bold leading-[1.15] tracking-tight">
             {t("auth.panel.title")}
@@ -123,7 +127,7 @@ export default function Sign() {
       {/* Colonne formulaire */}
       <div className="flex min-h-screen flex-col">
         <header className="flex items-center justify-between gap-4 px-4 py-4 sm:px-10">
-          <Logo className="text-lg text-black font-bold lg:invisible" />
+          <Logo tone="dark" className="lg:invisible" />
           <div className="rounded-[8px] bg-night text-white">
             <LanguageSwitcher className="px-2 py-1 " />
           </div>
@@ -141,21 +145,27 @@ export default function Sign() {
               {isLogin ? t("auth.lead.signin") : t("auth.lead.signup")}
             </p>
 
-            <button
-              type="button"
-              onClick={onGoogle}
-              disabled={googlePending}
-              className="mt-8 flex w-full items-center justify-center gap-2.5 rounded-[8px] border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium transition-colors hover:bg-gray-50 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
-            >
-              <GoogleIcon /> {googlePending ? t("auth.pending") : isLogin ? t("auth.googleIn") : t("auth.googleUp")}
-            </button>
-            {googleError && <p role="alert" className="mt-2 text-sm text-red-600">{googleError}</p>}
+            {providers?.includes("google") && (
+              <>
+                <button
+                  type="button"
+                  onClick={onGoogle}
+                  disabled={googlePending}
+                  className="mt-8 flex w-full items-center justify-center gap-2.5 rounded-[8px] border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium transition-colors hover:bg-gray-50 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
+                >
+                  <GoogleIcon /> {googlePending ? t("auth.pending") : isLogin ? t("auth.googleIn") : t("auth.googleUp")}
+                </button>
 
-            <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wide text-gray-500">
-              <span className="h-px flex-1 bg-gray-200" aria-hidden="true" />
-              {t("auth.or")}
-              <span className="h-px flex-1 bg-gray-200" aria-hidden="true" />
-            </div>
+                <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-wide text-gray-500">
+                  <span className="h-px flex-1 bg-gray-200" aria-hidden="true" />
+                  {t("auth.or")}
+                  <span className="h-px flex-1 bg-gray-200" aria-hidden="true" />
+                </div>
+              </>
+            )}
+
+            {/* Sans bouton Google, le séparateur disparaît : on rend l'espace qu'il occupait au-dessus du formulaire. */}
+            {providers && !providers.includes("google") && <div className="mt-8" aria-hidden="true" />}
 
             {isLogin ? (
               <form onSubmit={onSubmit} noValidate className="space-y-5">

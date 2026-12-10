@@ -239,16 +239,16 @@ export default function Quote() {
           </Section>
         </form>
 
-        <aside data-guide="quote-aside" className="h-fit rounded-[12px] bg-white shadow-card xl:sticky xl:top-28" aria-label={t("quote.preview")}>
+        <aside data-guide="quote-aside" className="h-fit rounded-[12px] bg-white shadow-card xl:sticky xl:top-[166px]" aria-label={t("quote.preview")}>
           <h2 className="border-b border-gray-100 px-5 py-4 text-[15px] font-semibold">{t("quote.preview")}</h2>
           <div className="p-4 sm:p-5">
             <div className="rounded-[10px] bg-gray-100 p-3 sm:p-5">
               <article className="overflow-hidden rounded-[6px] bg-white text-[12.5px] shadow-sm">
-                <div className="h-1.5 bg-gradient-to-r from-[#8a3f10] via-[#c8601a] to-[#f4b183]" aria-hidden="true" />
+                <div className="h-1.5 bg-gradient-to-r from-[#0F1A2D] via-[#15718F] to-[#76B6D4]" aria-hidden="true" />
                 <div className="p-5 sm:p-6">
                   <header className="grid gap-4 sm:grid-cols-[1.1fr_1fr]">
                     <div className="flex gap-3">
-                      <img src="/img/logo/favicon.svg" alt="" className="h-12 w-12 shrink-0" />
+                      <img src="/img/logo/logo-mark.png" alt="" className="h-12 w-12 shrink-0 rounded-[10px]" />
                       <div className="min-w-0 text-gray-600">
                         <p className="font-bold uppercase text-black">{SITE.name}</p>
                         {SITE.address && <p>{SITE.address}</p>}
@@ -257,7 +257,7 @@ export default function Quote() {
                         {SITE.capital && <p>{t("quote.p.capital")} {SITE.capital}</p>}
                       </div>
                     </div>
-                    <dl className="space-y-0.5 rounded-[4px] bg-gray-50 p-3 text-right">
+                    <dl className="space-y-0.5 rounded-[6px] bg-gray-50 p-3 text-right">
                       <p className="text-center text-[15px] font-semibold text-black">{t("quote.docTitle").toUpperCase()}</p>
                       <div className="flex justify-between gap-2"><dt className="text-gray-500">{t("quote.p.ourRef")}</dt><dd>{t("quote.p.assigned")}</dd></div>
                       <div className="flex justify-between gap-2"><dt className="text-gray-500">{t("quote.date")}</dt><dd>{date}</dd></div>
@@ -266,7 +266,7 @@ export default function Quote() {
                     </dl>
                   </header>
 
-                  <dl className="mt-4 rounded-[4px] bg-gray-50 p-3 text-gray-700">
+                  <dl className="mt-4 rounded-[6px] bg-gray-50 p-3 text-gray-700">
                     <div className="flex gap-2"><dt className="w-24 shrink-0 text-gray-500">{t("quote.p.contact")}</dt><dd>{SITE.publisher || SITE.name}</dd></div>
                     {SITE.email && <div className="flex gap-2"><dt className="w-24 shrink-0 text-gray-500">{t("contact.email")}</dt><dd>{SITE.email}</dd></div>}
                     {SITE.phone && <div className="flex gap-2"><dt className="w-24 shrink-0 text-gray-500">{t("contact.phone")}</dt><dd>{SITE.phone}</dd></div>}
@@ -274,7 +274,7 @@ export default function Quote() {
 
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
                     <section>
-                      <h3 className="border-b-2 border-gray-300 pb-0.5 text-[10.5px] font-bold uppercase tracking-wide text-[#2f4f8f]">{t("quote.p.recipient")}</h3>
+                      <h3 className="border-b-2 border-gray-300 pb-0.5 text-[10.5px] font-bold uppercase tracking-wide text-[#15718F]">{t("quote.p.recipient")}</h3>
                       <p className="mt-1.5 font-bold text-black">{(company ? f.company : name) || "—"}</p>
                       {f.address && <p className="text-gray-600">{f.address}</p>}
                       {company && (f.attention || f.jobTitle) && <p className="mt-1 text-gray-700"><i>{t("quote.p.attention")} :</i> <b>{f.attention}</b>{f.jobTitle && <span> · {f.jobTitle}</span>}</p>}
@@ -308,7 +308,7 @@ export default function Quote() {
                     </dl>
                   </div>
                 </div>
-                <div className="h-1.5 bg-gradient-to-r from-[#8fa8d8] via-[#2f4f8f] to-[#1c2e5a]" aria-hidden="true" />
+                <div className="h-1.5 bg-gradient-to-r from-[#A9D8EE] via-[#76B6D4] to-[#0F1A2D]" aria-hidden="true" />
               </article>
             </div>
           </div>

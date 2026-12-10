@@ -15,10 +15,10 @@ export default function InfoPage({ titleKey, slug }) {
   // Page publiée : indexée sous /<slug>. Tant qu'elle n'est pas publiée (emplacement « à compléter ») : non indexée.
   useSeo({ title: t("meta.page", { title: page.data?.title ?? title }), description: page.data ? textExcerpt(page.data.body) : "", path: `/${slug}`, noindex: !page.data, image: page.data?.imageUrl || null });
 
-  if (page.status === "loading") return <div role="status" className="mx-2.5 mt-2.5 rounded-[4px] bg-white p-8 shadow-card">{t("data.loading")}</div>;
+  if (page.status === "loading") return <div role="status" className="mx-2.5 mt-2.5 rounded-[6px] bg-white p-8 shadow-card">{t("data.loading")}</div>;
   if (page.data) return <CmsPage page={page.data} />;
   return (
-    <section className="mx-2.5 mt-2.5 rounded-[4px] bg-white p-8 shadow-card">
+    <section className="mx-2.5 mt-2.5 rounded-[6px] bg-white p-8 shadow-card">
       <h1 className="text-[40px] font-bold leading-tight">{title}</h1>
       <p className="mt-4"><Todo>{t("todo.content", { title })}</Todo></p>
     </section>

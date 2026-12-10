@@ -1,7 +1,7 @@
 // Petits dessins au trait à deux tons (bleu nuit + bleu d'accent), faits pour être « dessinés » par GSAP :
 // chaque trait a pathLength=1, donc strokeDasharray/offset = 1 → 0 révèle le tracé. Les classes ff-* servent aux mini-mouvements.
 const INK = "#2a4d7a";
-const ACC = "#1478f0";
+const ACC = "#1B6E96";
 
 function Svg({ size = 56, children, ...rest }) {
   return (

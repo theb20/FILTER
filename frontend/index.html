@@ -66,8 +66,8 @@
     <!-- ========================================
          THEME & BRANDING
          ======================================== -->
-    <meta name="theme-color" content="#d97706" />
-    <meta name="msapplication-TileColor" content="#d97706" />
+    <meta name="theme-color" content="#0F1A2D" />
+    <meta name="msapplication-TileColor" content="#0F1A2D" />
 
     <!-- ========================================
          SOCIAL MEDIA - OPEN GRAPH
@@ -129,21 +129,10 @@
     <!-- ========================================
          PERFORMANCE OPTIMIZATION
          ======================================== -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-
-    <link
-      rel="preconnect"
-      href="https://fonts.gstatic.com"
-      crossorigin
-    />
-
-    <!-- Google Fonts - Uncomment if needed -->
-    <!--
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
-      rel="stylesheet"
-    />
-    -->
+    <!-- Polices auto-hébergées (la CSP interdit les polices externes) : on précharge
+         les deux graisses présentes dès le premier écran. -->
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-latin-400-normal.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-latin-700-normal.woff2" crossorigin />
 
     <!-- Development Mode - Uncomment to prevent indexing -->
     <!-- <meta name="robots" content="noindex, nofollow" /> -->
@@ -161,34 +150,79 @@
 
       body {
         margin: 0;
-        font-family: "Roboto", system-ui, sans-serif;
-        background-color: #F8F8F8;
-        color: #0f172a;
+        font-family: "Inter", "Roboto", system-ui, sans-serif;
+        background-color: #F4F7FA;
+        color: #0F1A2D;
       }
 
       /* ========================================
          LOADING SCREEN
       ======================================== */
+      /* Voile de marque : bleu nuit translucide posé sur un flou. Tant que
+      l'application n'est pas montée, le flou agit sur les halos ci-dessous ;
+      dès qu'elle peint derrière, c'est la page qui transparaît, floutée. */
       #loading-screen {
         position: fixed;
         inset: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(135deg, #ffffff 0%, #ffffff 100%);
+        overflow: hidden;
+        background: #0000009d;
+        -webkit-backdrop-filter: blur(26px) saturate(135%);
+        backdrop-filter: blur(26px) saturate(135%);
         z-index: 9999;
+        opacity: 1;
+        transition: opacity 0.5s ease, -webkit-backdrop-filter 0.5s ease, backdrop-filter 0.5s ease;
       }
 
-      #loading-screen.hidden {
-        visibility: hidden;
+      /* Halos flous repris du chevron : ils donnent sa profondeur au voile. */
+      #loading-screen::before,
+      #loading-screen::after {
+        content: "";
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(90px);
         pointer-events: none;
       }
 
+      #loading-screen::before {
+        width: 460px;
+        height: 460px;
+        top: -140px;
+        left: -120px;
+        background: rgba(118, 182, 212, 0.38);
+        animation: drift 9s ease-in-out infinite alternate;
+      }
+
+      #loading-screen::after {
+        width: 380px;
+        height: 380px;
+        right: -110px;
+        bottom: -130px;
+        animation: drift 11s ease-in-out infinite alternate-reverse;
+      }
+
+      /* Sortie : le flou se dissipe en même temps que le voile. */
+      #loading-screen.hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        -webkit-backdrop-filter: blur(0);
+        backdrop-filter: blur(0);
+      }
+
+      /* Panneau de verre dépoli autour du sigle. */
       .loader {
+        position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
         gap: 18px;
+        padding: 34px 44px 30px;
+        border-radius: 26px;
+        -webkit-backdrop-filter: blur(6px);
+        backdrop-filter: blur(16px);
         animation: fadeIn 1s ease forwards;
       }
 
@@ -205,10 +239,11 @@
       }
 
       .loader-logo {
-        width: 104px;
-        height: 104px;
+        width: 92px;
+        height: 92px;
         z-index: 2;
         position: absolute;
+        filter: drop-shadow(0 0 22px rgba(118, 182, 212, 0.55));
         animation: pulse 3s ease-in-out infinite;
       }
 
@@ -216,17 +251,22 @@
         position: absolute;
         width: 100%;
         height: 100%;
-        border: 3px solid transparent;
-        border-top: 3px solid #f59e0b;
         border-radius: 50%;
         animation: spin 1.2s linear infinite;
       }
 
       .loader-text {
-        color: #0f172a;
-        font-weight: 500;
-        font-size: 16px;
-        letter-spacing: 0.5px;
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 17px;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        margin: 0;
+      }
+
+      .loader-text span {
+        color: #76B6D4;
+        font-weight: 400;
       }
 
       /* ========================================
@@ -235,6 +275,26 @@
       @keyframes spin {
         to {
           transform: rotate(360deg);
+        }
+      }
+
+      @keyframes drift {
+        from {
+          transform: translate3d(0, 0, 0) scale(1);
+        }
+
+        to {
+          transform: translate3d(40px, 30px, 0) scale(1.15);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #loading-screen::before,
+        #loading-screen::after,
+        .loader,
+        .loader-logo,
+        .orbit-spinner {
+          animation: none !important;
         }
       }
 
@@ -281,11 +341,13 @@
           <div class="orbit-spinner"></div>
 
           <img
-            src="/img/logo/favicon.svg"
-            alt="Logo Expertises Services Holding"
+            src="/img/logo/lt.png"
+            alt="Logo Expertises Services"
             class="loader-logo"
           />
         </div>
+
+        <p class="loader-text">Expertises <span>Services</span></p>
       </div>
     </div>
 

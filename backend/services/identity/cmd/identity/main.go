@@ -77,7 +77,7 @@ func build(ctx context.Context, log *slog.Logger, serve bool) (*application.Serv
 	}
 	svc := application.Service{
 		Hasher: domain.Hasher{P: domain.DefaultArgon2id()}, Breach: breachChecker, Secrets: box,
-		Keys: keys, OAuthCfg: oauthConfig(),
+		Keys: keys, OAuthCfg: oauthConfig(), Log: log,
 	}
 	cleanup := func() {}
 	switch mode {

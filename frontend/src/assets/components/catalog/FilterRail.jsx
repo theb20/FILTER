@@ -53,7 +53,7 @@ export default function FilterRail({
   const hiddenBrands = brands.length - visibleBrands.length;
 
   return (
-    <aside data-guide="catalog-filters" className={`${panel} h-fit p-4 lg:sticky lg:top-3`} aria-label={t("list.filters")}>
+    <aside data-guide="catalog-filters" className={`${panel} h-fit p-4 lg:sticky lg:top-[166px]`} aria-label={t("list.filters")}>
       {/* Dans le tiroir, l'en-tête du tiroir porte déjà le titre : seul « Tout effacer » reste utile ici. */}
       <div className={`flex items-center gap-2 border-b border-gray-200 pb-2.5 ${inDrawer ? "justify-end" : "justify-between"}`}>
         {!inDrawer && (
@@ -104,7 +104,7 @@ export default function FilterRail({
               <div className="relative mb-1.5">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
                 <input type="search" value={brandQuery} onChange={(e) => setBrandQuery(e.target.value)} aria-label={t("list.searchBrand")} placeholder={t("list.searchBrand")}
-                  className="w-full rounded-[3px] border border-gray-300 py-1.5 pl-8 pr-2 text-[13px] outline-none focus:border-night" />
+                  className="w-full rounded-[6px] border border-gray-300 py-1.5 pl-8 pr-2 text-[13px] outline-none focus:border-night" />
               </div>
             )}
             <ul>

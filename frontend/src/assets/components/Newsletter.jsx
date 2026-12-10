@@ -20,13 +20,19 @@ export default function Newsletter() {
   };
 
   return (
-    <section className="relative mx-2.5 mt-2.5 overflow-hidden bg-news bg-[url('/img/background/bg_newsletter.webp')] bg-cover bg-center bg-no-repeat px-4 py-10 text-center" aria-labelledby="newsletter-title">
-      {/* Flou permanent (sans voile noir) */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 backdrop-blur-[4px]" />
-      <h2 id="newsletter-title" className="relative text-[28px] font-bold ">{t("newsletter.title")}</h2>
-      <p className="relative mt-1 font-bold text-white">{t("newsletter.subtitle")}</p>
+    <section
+      className="relative mx-2.5 mt-2.5 overflow-hidden rounded-[10px] bg-night bg-[url('/img/background/bg_newsletter.webp')] bg-cover bg-center bg-no-repeat px-4 py-12 text-center"
+      aria-labelledby="newsletter-title"
+    >
+      {/* Voile nuit du logo : l'image reste lisible derrière, le texte garde son contraste */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-abyss/90 via-night/80 to-navy/75 backdrop-blur-[3px]" />
+      {/* Reflet du chevron, en haut à gauche */}
+      <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-action/20 blur-3xl" />
 
-      <form onSubmit={submit} className="relative mx-auto mt-5 flex max-w-md">
+      <h2 id="newsletter-title" className="relative text-[28px] font-bold text-white">{t("newsletter.title")}</h2>
+      <p className="relative mt-2 text-[15px] text-action-soft">{t("newsletter.subtitle")}</p>
+
+      <form onSubmit={submit} className="relative mx-auto mt-6 flex max-w-md">
         <label htmlFor="newsletter-email" className="sr-only">{t("newsletter.email")}</label>
         <input
           id="newsletter-email"
@@ -35,13 +41,16 @@ export default function Newsletter() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder={t("newsletter.email")}
-          className="min-w-0 flex-1 rounded-l-[3px] bg-white px-4 py-2.5 outline-none focus:ring-2 focus:ring-slate"
+          className="min-w-0 flex-1 rounded-l-[8px] bg-white px-4 py-3 text-night outline-none focus:ring-2 focus:ring-action"
         />
-        <button type="submit" disabled={sending} className="rounded-r-[3px] bg-slate px-5 font-medium text-white hover:bg-night disabled:opacity-60">
+        <button
+          type="submit"
+          disabled={sending}
+          className="brand-gradient rounded-r-[8px] px-6 font-bold text-night transition-[filter] hover:brightness-95 disabled:opacity-60"
+        >
           {t("newsletter.subscribe")}
         </button>
       </form>
-
     </section>
   );
 }

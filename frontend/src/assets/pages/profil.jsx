@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Building2, ChevronRight, FileText, LayoutGrid, LogOut, Mail, MapPin, Package, Phone, Settings, Shield, ShieldCheck, UserRound } from "lucide-react";
 import { useAuth } from "../store/authStore.js";
 import { useI18n } from "../i18n/i18nContext.js";
@@ -10,6 +10,7 @@ import EditProfileDialog from "../components/profile/EditProfileDialog.jsx";
 import SecurityPanel from "../components/profile/SecurityPanel.jsx";
 import PrivacyPanel from "../components/profile/PrivacyPanel.jsx";
 import QuotesPanel, { useQuoteDraft, useQuoteRequests } from "../components/profile/QuotesPanel.jsx";
+import OrdersPanel from "../components/profile/OrdersPanel.jsx";
 import { btnGhost, card, cardTitle, fmtDate, fmtRelative } from "../components/profile/ui.js";
 import { usePrivatePage } from "../lib/seo.js";
 
@@ -61,13 +62,7 @@ export default function Profile() {
       <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === "apercu" && <Overview user={user} go={go} />}
         {tab === "devis" && <QuotesPanel user={user} fullName={fullName} />}
-        {tab === "commandes" && (
-          <section className={card} data-guide="profile-orders" aria-labelledby="orders-title">
-            <h2 id="orders-title" className={cardTitle}><Package size={20} aria-hidden="true" /> {t("profile.orders")}</h2>
-            <p className="mt-3 text-gray-700">{t("profile.noOrders")}</p>
-            <Link to="/category" className={`${btnGhost} mt-4`}>{t("profile.ov.browse")}</Link>
-          </section>
-        )}
+        {tab === "commandes" && <OrdersPanel />}
         {tab === "securite" && <SecurityPanel user={user} />}
         {tab === "confidentialite" && <PrivacyPanel />}
         {tab === "reglages" && (
@@ -146,7 +141,7 @@ function Overview({ user, go }) {
           <ChevronRight size={20} className="text-gray-400" aria-hidden="true" />
         </button>
         <button type="button" onClick={() => go("confidentialite")} className={`${card} flex w-full items-center gap-4 text-left transition hover:shadow-md`}>
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-800"><Shield size={22} aria-hidden="true" /></span>
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-info text-link"><Shield size={22} aria-hidden="true" /></span>
           <span className="min-w-0 flex-1">
             <span className="block text-[17px] font-semibold text-night">{t("profile.ov.privacy")}</span>
             <span className="block text-sm text-gray-600">{t("profile.ov.privacyLead")}</span>

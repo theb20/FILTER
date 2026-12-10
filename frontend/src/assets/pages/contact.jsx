@@ -8,8 +8,8 @@ import { useSeo } from "../lib/seo.js";
 
 const EMPTY = { firstName: "", lastName: "", phone: "", email: "", company: "", message: "", consent: false };
 
-const input = "w-full rounded-[14px] border border-gray-200 bg-white px-4 py-3 text-[14px] text-black outline-none transition placeholder:text-gray-400 focus:border-gray-400 focus:ring-2 focus:ring-[#dcff00]";
-const lbl = "mb-1.5 block text-[13px] font-medium text-black";
+const input = "w-full rounded-[14px] border border-gray-200 bg-white px-4 py-3 text-[14px] text-night outline-none transition placeholder:text-gray-400 focus:border-action focus:ring-2 focus:ring-action";
+const lbl = "mb-1.5 block text-[13px] font-medium text-night";
 
 // Fond : photo bg_contact sous un dégradé linéaire (bleu nuit → transparent) qui garde le texte blanc lisible.
 function Backdrop() {
@@ -17,7 +17,7 @@ function Backdrop() {
     <div
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 bg-cover bg-center"
-      style={{ backgroundImage: "linear-gradient(100deg, rgba(10,22,40,0.88) 0%, rgba(14,40,80,0.62) 45%, rgba(20,60,120,0.25) 100%), url('/img/background/bg_contact.jpg')" }}
+      style={{ backgroundImage: "linear-gradient(100deg, rgba(10,19,34,0.92) 0%, rgba(15,26,45,0.70) 45%, rgba(118,182,212,0.28) 100%), url('/img/background/bg_contact.jpg')" }}
     />
   );
 }
@@ -54,7 +54,7 @@ export default function Contact() {
         <Backdrop />
         <div className="relative mx-auto grid max-w-[1200px] gap-10 px-5 pb-24 pt-14 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] lg:items-start lg:pt-16">
           <div className="text-white">
-            <p className="text-[13px] font-semibold uppercase tracking-wide text-[#dcff00]">( {t("nav.contact")} )</p>
+            <p className="text-[13px] font-semibold uppercase tracking-wide text-action">( {t("nav.contact")} )</p>
             <h1 id="contact-title" className="mt-4 text-[44px] font-bold leading-[1.02] tracking-tight sm:text-[64px]">{t("contact.hero.title")}</h1>
             <p className="mt-6 max-w-md text-[17px] leading-relaxed text-white/95">{t("contact.hero.text")}</p>
           </div>
@@ -77,11 +77,11 @@ export default function Contact() {
                   <div><label htmlFor="company" className={lbl}>{t("contact.companyName")}</label><input id="company" name="company" autoComplete="organization" placeholder={t("contact.ph.company")} value={data.company} onChange={onChange} className={input} /></div>
                   <div><label htmlFor="message" className={lbl}>{t("contact.message")}</label><textarea id="message" name="message" rows={4} required placeholder={t("contact.ph.message")} value={data.message} onChange={onChange} className={`${input} resize-y`} /></div>
                   <label className="flex items-start gap-2.5 text-[12px] leading-snug text-gray-600">
-                    <input type="checkbox" name="consent" required checked={data.consent} onChange={onChange} className="mt-0.5 h-4 w-4 accent-black" />
+                    <input type="checkbox" name="consent" required checked={data.consent} onChange={onChange} className="mt-0.5 h-4 w-4 accent-action" />
                     <span>{t("contact.consent")}</span>
                   </label>
                   {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-                  <button type="submit" disabled={sending} className="w-full rounded-full bg-[#dcff00] px-6 py-4 text-[15px] font-bold text-black transition hover:brightness-95 disabled:opacity-60">
+                  <button type="submit" disabled={sending} className="brand-gradient w-full rounded-full px-6 py-4 text-[15px] font-bold text-night transition hover:brightness-95 disabled:opacity-60">
                     {sending ? t("form.sending") : t("contact.send")}
                   </button>
                 </form>
