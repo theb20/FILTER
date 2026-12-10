@@ -48,9 +48,12 @@ import (
 func main() {
 	log := logx.New(os.Stdout, "identity", slog.LevelInfo)
 	var err error
-	if len(os.Args) > 1 && os.Args[1] == "bootstrap-admin" {
+	switch {
+	case len(os.Args) > 1 && os.Args[1] == "bootstrap-admin":
 		err = bootstrapAdmin(log, os.Args[2:])
-	} else {
+	case len(os.Args) > 1 && os.Args[1] == "reset-staff-2fa":
+		err = resetStaffTwoFactor(log, os.Args[2:])
+	default:
 		err = run(log)
 	}
 	if err != nil {
@@ -257,6 +260,58 @@ func bootstrapAdmin(log *slog.Logger, args []string) error {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "Super-admin créé : %s (%s)\nÀ la première connexion, vous devrez enregistrer l'application d'authentification (2FA).\n", u.Email, u.ID)
+	return nil
+}
+
+// resetStaffTwoFactor : `identity reset-staff-2fa --email … --reason "…"` est le BRIS DE GLACE d'exploitation,
+// réservé au cas où PLUS AUCUN administrateur ne peut se connecter (application d'authentification ET codes de
+// secours perdus). Il réinitialise le 2FA d'un seul compte d'administration existant : rien n'est créé, aucun
+// droit n'est accordé, le mot de passe et les rôles ne changent pas. Le titulaire est notifié et l'opération est
+// consignée au journal d'audit (acteur `system`, motif obligatoire).
+//
+// Garde-fous de la commande : terminal interactif obligatoire et ressaisie de l'adresse — aucune exécution
+// automatisée, aucun script, aucune tâche planifiée ne peut la déclencher.
+func resetStaffTwoFactor(log *slog.Logger, args []string) error {
+	fs := flag.NewFlagSet("reset-staff-2fa", flag.ContinueOnError)
+	email := fs.String("email", "", "adresse e-mail du compte dont le 2FA est réinitialisé")
+	reason := fs.String("reason", "", "motif consigné au journal d'audit")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *email == "" || *reason == "" {
+		return errors.New(`usage : identity reset-staff-2fa --email <adresse> --reason "<motif>"`)
+	}
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		return errors.New("cette commande exige un terminal interactif (confirmation manuelle)")
+	}
+	fmt.Fprintf(os.Stderr, `Bris de glace : réinitialisation du 2FA de %s
+
+Seront effacés : le secret TOTP et les codes de secours de CE SEUL compte.
+Seront révoquées : les sessions de CE SEUL compte.
+Ne changent pas : le mot de passe, l'adresse, les rôles, les données, le 2FA des autres comptes.
+Le titulaire sera notifié par e-mail et l'opération sera consignée au journal d'audit.
+
+Ressaisissez l'adresse pour confirmer : `, *email)
+	var typed string
+	if _, err := fmt.Fscanln(os.Stdin, &typed); err != nil {
+		return errors.New("confirmation abandonnée : aucune modification")
+	}
+	if !strings.EqualFold(strings.TrimSpace(typed), strings.TrimSpace(*email)) {
+		return errors.New("adresse non confirmée : aucune modification")
+	}
+	ctx := context.Background()
+	svc, cleanup, err := build(ctx, log, false)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	u, err := svc.ResetStaffTwoFactorByOperator(ctx, *email, *reason)
+	if err != nil {
+		return err
+	}
+	// L'e-mail de notification part de l'outbox : il est relayé vers NATS par le service identity en marche
+	// (cette commande n'ouvre pas le relais), puis traité par notification.
+	fmt.Fprintf(os.Stderr, "\n2FA réinitialisé pour %s (%s).\nÀ la prochaine connexion, l'application d'authentification devra être réenregistrée et 8 nouveaux codes de secours seront affichés UNE SEULE FOIS : conservez-les.\n", u.Email, u.ID)
 	return nil
 }
 

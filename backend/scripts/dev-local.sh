@@ -4,6 +4,8 @@
 #
 #   backend/scripts/dev-local.sh up           démarre tout (premier lancement : crée la base et la clé de chiffrement 2FA)
 #   backend/scripts/dev-local.sh bootstrap EMAIL "NOM"   crée le PREMIER super-admin (mot de passe saisi au terminal)
+#   backend/scripts/dev-local.sh reset-2fa EMAIL "MOTIF"  BRIS DE GLACE : réinitialise le 2FA d'un compte d'administration
+#                                                     (à n'utiliser que si plus aucun administrateur ne peut se connecter)
 #   backend/scripts/dev-local.sh status | logs | mail | down   (mail : « e-mails » de développement)
 #   backend/scripts/dev-local.sh blocks                adresses bloquées (rebond permanent, plainte)
 #   backend/scripts/dev-local.sh unblock <adresse>     rend une adresse joignable (blocage à tort)
@@ -153,5 +155,9 @@ case "${1:-}" in
     [ $# -eq 3 ] || { echo 'usage : dev-local.sh bootstrap EMAIL "NOM"'; exit 1; }
     [ -x "$D/bin/identity" ] || { echo "lancez d'abord : dev-local.sh up"; exit 1; }
     common_env; exec "$D/bin/identity" bootstrap-admin --email "$2" --name "$3" ;;
-  *) sed -n '2,11p' "$0"; exit 1 ;;
+  reset-2fa)
+    [ $# -eq 3 ] || { echo 'usage : dev-local.sh reset-2fa EMAIL "MOTIF"'; exit 1; }
+    [ -x "$D/bin/identity" ] || { echo "lancez d'abord : dev-local.sh up"; exit 1; }
+    common_env; exec "$D/bin/identity" reset-staff-2fa --email "$2" --reason "$3" ;;
+  *) sed -n '2,13p' "$0"; exit 1 ;;
 esac

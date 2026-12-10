@@ -48,6 +48,23 @@ make test                    # vet + tests de pkg, identity, gateway
 
 Sans Docker : `backend/scripts/dev-local.sh up` récupère les secrets dans Infisical (`dev`), puis démarre PostgreSQL 17 + NATS JetStream + les services (dont notification) + gateway (données dans `~/.filterfinder`, qui survivent aux redémarrages). Configurez d'abord Universal Auth dans `backend/.env.infisical` (fichier local ignoré par Git, permissions `0600`). Puis `backend/scripts/dev-local.sh bootstrap <email> "<nom>"` crée le **premier super-admin** ; le mot de passe est saisi au terminal (jamais en argument ni en fichier). La commande est refusée dès qu'un super-admin existe. À la première connexion au backoffice, l'application d'authentification (2FA TOTP, obligatoire) est enregistrée et 8 codes de secours sont affichés **une seule fois**.
 
+### Bris de glace : plus aucun administrateur ne peut se connecter
+
+La voie normale en cas de 2FA perdu est **un code de secours**, puis la réinitialisation par un autre administrateur depuis le backoffice (`POST /admin/staff-users/{id}/reset-two-factor`, permission `admin:write`). Cette dernière suppose un administrateur capable de se connecter.
+
+Si **plus aucun** ne peut le faire (application d'authentification et codes de secours perdus), une commande d'exploitation existe, à lancer sur la machine qui héberge le service :
+
+```
+backend/scripts/dev-local.sh reset-2fa <email> "<motif>"     # en local
+identity reset-staff-2fa --email <email> --reason "<motif>"  # dans le conteneur, en production
+```
+
+Elle réinitialise le 2FA d'**un seul compte**, strictement comme la route du backoffice : secret TOTP et codes de secours effacés, sessions de ce compte révoquées, titulaire notifié par e-mail, entrée au journal d'audit (acteur `system`, motif obligatoire, journal en ajout seul). Le mot de passe, l'adresse, les rôles et les données ne changent pas ; à la connexion suivante, la personne réenregistre son application et reçoit 8 nouveaux codes de secours.
+
+Elle est **refusée** si le compte n'est pas actif, et si le compte ne porte pas l'administration : elle rétablit un accès d'administration, elle ne sert pas à prendre la main sur un compte quelconque. Elle exige un terminal interactif et la ressaisie de l'adresse — aucun script ni tâche planifiée ne peut la déclencher.
+
+**Ce qu'elle implique :** l'accès à l'hébergement devient équivalent à un accès d'administration du backoffice. C'est le compromis assumé de tout bris de glace ; limitez l'accès au conteneur de production en conséquence, et créez **au moins deux super-admins** pour ne pas avoir à vous en servir.
+
 La clé `~/.filterfinder/secrets/staff_totp.key` chiffre les secrets 2FA en base : **à sauvegarder**, sans elle les 2FA enregistrés sont irrécupérables.
 
 Personnel (déjà implémenté) : connexion + 2FA, inscription du 2FA, rafraîchissement avec rotation et détection de rejeu, déconnexion, profil. **Reste à écrire** (routes d'identity du personnel) : invitations, changement de mot de passe, réinitialisation du 2FA, rôles et permissions éditables, gestion des comptes. Le rôle `super-admin` (permission joker `*`) est installé par la migration ; son nom est « suggéré, à confirmer » dans le contrat.
