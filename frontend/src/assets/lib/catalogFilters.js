@@ -5,6 +5,8 @@
 /**
  * @typedef {{
  *   q?: string, cats?: string[], brands?: string[], sectorIds?: Set<string> | null, inStockOnly?: boolean,
+ *   minPrice?: number | null, maxPrice?: number | null, minRating?: number, ratings?: Map<string, { average: number }> | null,
+ *   promotedOnly?: boolean, promotedIds?: Set<string> | null,
  * }} CatalogFilters
  */
 
@@ -15,7 +17,7 @@ const haystack = (p) => [p.name, p.reference, p.brand].filter(Boolean).map((v) =
  * Le produit passe-t-il les filtres ? `except` neutralise une facette (utile pour compter les autres choix possibles).
  * @param {any} p
  * @param {CatalogFilters} f
- * @param {"q" | "cats" | "brands" | "sectors" | "stock" | null} [except]
+ * @param {"q" | "cats" | "brands" | "sectors" | "stock" | "price" | "rating" | "promo" | null} [except]
  */
 export function matches(p, f, except = null) {
   const q = (f.q ?? "").trim().toLowerCase();
@@ -24,6 +26,11 @@ export function matches(p, f, except = null) {
   if (except !== "brands" && f.brands?.length && !f.brands.includes(p.brand)) return false;
   if (except !== "sectors" && f.sectorIds && !f.sectorIds.has(p.id)) return false;
   if (except !== "stock" && f.inStockOnly && !p.inStock) return false;
+  if (except !== "price" && (f.minPrice != null || f.maxPrice != null)) {
+    if (p.onQuote || (f.minPrice != null && p.price < f.minPrice) || (f.maxPrice != null && p.price > f.maxPrice)) return false;
+  }
+  if (except !== "rating" && f.minRating && (f.ratings?.get(p.id)?.average ?? 0) < f.minRating) return false;
+  if (except !== "promo" && f.promotedOnly && !f.promotedIds?.has(p.id)) return false;
   return true;
 }
 

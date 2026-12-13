@@ -21,17 +21,18 @@ export default function ProductCard({ product: p, variant = "row" }) {
     addItem(p, 1);
     notify(t("cart.added", { name }), "success");
   };
+  const outOfStock = p.availability === "out_of_stock";
   const stock = (
-    <p className={`text-sm font-medium ${p.inStock ? "text-green-700" : "text-gray-700"}`}>
-      {p.inStock ? t("stock.in") : p.availability === "made_to_order" ? t("stock.madeToOrder") : t("stock.request")}
+    <p className={`text-sm font-medium ${outOfStock ? "text-red-700" : p.inStock ? "text-green-700" : "text-gray-700"}`}>
+      {outOfStock ? t("cart.stock.out") : p.inStock ? t("stock.in") : p.availability === "made_to_order" ? t("stock.madeToOrder") : t("stock.request")}
     </p>
   );
   const price = p.onQuote ? t("price.onQuote") : formatPrice(p.price);
   const addButton = p.onQuote ? (
     <Link to="/quote" className={btnPrimary}>{t("price.askQuote")} <span aria-hidden="true">→</span></Link>
   ) : (
-    <button type="button" onClick={add} className={btnPrimary}>
-      {t("list.addToCart")} <span aria-hidden="true">→</span>
+    <button type="button" onClick={add} disabled={outOfStock} className={`${btnPrimary} disabled:cursor-not-allowed disabled:opacity-50`}>
+      {outOfStock ? t("cart.stock.out") : t("list.addToCart")} <span aria-hidden="true">→</span>
     </button>
   );
   const thumb = (cls) => (p.image ? <img src={p.image} alt="" loading="lazy" className={`${cls} object-contain`} /> : <LineArt stroke="#9ca3af" className={cls} />);

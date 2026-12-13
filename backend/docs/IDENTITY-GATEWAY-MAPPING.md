@@ -1,7 +1,7 @@
 # Périmètre gateway + identity — relecture route par route
 
-Statut : **validé sous réserve de corrections de sécurité, appliquées ci-dessous.** Les ajouts et modifications d'événements sont validés.
-Cette table est **vérifiée par machine** (`tools/check_contract.py`) : chaque route d'un tag `validated` figure dans [`api/route-rpc-map.yaml`](../api/route-rpc-map.yaml), chaque RPC cité existe, et les règles de sécurité ci-dessous sont contrôlées (le contrôle échoue si l'une d'elles est violée ; testé par mutation).
+Statut : **soumis à validation finale**. Les corrections de sécurité listées ci-dessous sont intégrées au contrat, mais ne valent pas validation des ajouts encore ouverts.
+`tools/check_contract.py` vérifie le mapping machine [`api/route-rpc-map.yaml`](../api/route-rpc-map.yaml), l'existence des RPC et plusieurs invariants ciblés. Il ne lit pas cette table Markdown et ne compare pas sémantiquement tous les champs HTTP et Protobuf.
 
 ---
 
@@ -12,7 +12,7 @@ Cette table est **vérifiée par machine** (`tools/check_contract.py`) : chaque 
 | 1 | Jeton de rafraîchissement en cookie, jamais dans le corps ; protection CSRF ; CORS avec identifiants ; backoffice sans jeton dans le navigateur | Cookie `ff_refresh` : `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/v1/auth`. `AuthTokens` ne contient plus que `accessToken` (en mémoire côté site). `POST /auth/refresh` et `/auth/logout` lisent le cookie et exigent la **protection CSRF** (G16). G6 adapté. Routes du personnel : appelées **uniquement par le serveur Next.js**, qui garde les jetons côté serveur (G17). |
 | 2 | Pas de verrouillage dur | `ACCOUNT_LOCKED` supprimé. **Ralentissement progressif par couple (compte, IP)** (`429` + `Retry-After`) ; **e-mail d'alerte** au titulaire après plusieurs échecs (`SuspiciousLoginAlertRequested`). Paramètres dans `identity-settings.loginThrottle` et `loginAlertAfterFailures`. |
 | 3 | 2FA du personnel : jeton temporaire à usage unique | Schéma de sécurité `staffChallenge` (Bearer, audience `staff-challenge`). Émis par `StaffLogin` ou `AcceptStaffInvitation`, **portée** `verify` / `enroll` / `confirm`, courte durée (réglage), **5 codes erronés maximum**, lié à l'IP. `enroll` **consomme** son jeton et en renvoie un nouveau (`confirm`). Routes 2FA : plus de jeton dans le corps. |
-| 4 | Plus aucun corps « objet » | Schémas nommés partout (**vérifié sur les 356 opérations**, pas seulement le périmètre validé) ; `additionalProperties: false` sur tout corps de requête. Seule exception volontaire : `PaymentWebhookPayload`, corps opaque propre au prestataire. |
+| 4 | Plus aucun corps « objet » | Schémas nommés partout (**vérifié sur les 537 opérations**, pas seulement le périmètre validé) ; `additionalProperties: false` sur tout corps de requête. Seule exception volontaire : `PaymentWebhookPayload`, corps opaque propre au prestataire. |
 | 5 | Personnel : désactivation, pas suppression | `DELETE /admin/staff-users/{id}` **supprimé** ; `POST …/deactivate` et `…/reactivate` ; statut `deactivated` ; audit conservé. Interdits (`422`) : dernier super-admin (`LAST_SUPER_ADMIN`), se désactiver soi-même, se retirer son propre rôle d'administration (`SELF_ACTION_FORBIDDEN`). Réinitialisation du 2FA et renvoi d'invitation **notifient** la personne (`StaffTwoFactorReset`, `StaffInvitationRequested`). |
 | 6 | OAuth : `state`, PKCE, `nonce` | Routes `/auth/oauth/{provider}/start` et `/callback` (abstraction du fournisseur, `google` seul). `state`, **PKCE S256** et **`nonce`** générés côté serveur, mémorisés 10 min, **cookie de liaison** `ff_oauth` (HttpOnly, Secure, SameSite=Lax) ; validation du jeton d'identité (signature, `iss`, `aud`, `exp`, `nonce`, `email_verified`) ; `redirectUri` en liste blanche. |
 | 7 | Audit : une seule voie d'écriture | `AppendAudit` **supprimé**. Seule voie : événements `audit.*` (`AuditRecorded`) publiés par chaque service via **outbox**, consommés par identity de façon idempotente (`event_id`). Lecture seule via `GET /admin/audit-log`. |
@@ -70,32 +70,33 @@ Légende de l'accès : `publique`, `client` (JWT `customer`), `personnel` (JWT `
 | # | Route | Accès | Corps → réponse | RPC | Permission | Erreurs |
 |---|---|---|---|---|---|---|
 | 1 | `POST /auth/email/resend` | client | — → 202 Accepted | `identity.ResendEmailVerification` | — | 401, 403, 409, 429 |
-| 2 | `POST /auth/email/verify` | publique | VerifyEmailRequest → 204 vide | `identity.VerifyEmail` | — | 422, 429 |
-| 3 | `POST /auth/login` | publique | LoginRequest → 200 AuthResult + Set-Cookie | `identity.Login` | — | 401, 422, 429 |
+| 2 | `POST /auth/email/verify` | publique | VerifyEmailRequest → 204 vide | `identity.VerifyEmail` | — | 400, 422, 429 |
+| 3 | `POST /auth/login` | publique | LoginRequest → 200 AuthResult + Set-Cookie | `identity.Login` | — | 400, 401, 422, 429 |
 | 4 | `POST /auth/logout` | cookie de rafraîchissement + CSRF | — → 204 vide + Set-Cookie | `identity.Logout` | — | 403, 429 |
 | 5 | `POST /auth/logout-all` | client | — → 204 vide + Set-Cookie | `identity.LogoutAll` | — | 401, 403, 409, 429 |
-| 6 | `POST /auth/oauth/exchange` | publique | OAuthExchangeRequest → 200 AuthResult + Set-Cookie | `identity.ExchangeOAuthCode` | — | 401, 422, 429 |
+| 6 | `POST /auth/oauth/exchange` | publique | OAuthExchangeRequest → 200 AuthResult + Set-Cookie | `identity.ExchangeOAuthCode` | — | 400, 401, 422, 429 |
 | 7 | `GET /auth/oauth/{provider}/callback` | publique | — → 302 redirection | `identity.CompleteOAuth` | — | 404, 429 |
 | 8 | `GET /auth/oauth/{provider}/start` | publique | — → 302 redirection + Set-Cookie | `identity.StartOAuth` | — | 404, 422, 429 |
-| 9 | `POST /auth/password/forgot` | publique | ForgotPasswordRequest → 202 vide | `identity.ForgotPassword` | — | 422, 429 |
-| 10 | `POST /auth/password/reset` | publique | ResetPasswordRequest → 204 vide | `identity.ResetPassword` | — | 422, 429 |
-| 11 | `POST /auth/password/verify-code` | publique | VerifyCodeRequest → 200 VerifyCodeResult | `identity.VerifyPasswordCode` | — | 422, 429 |
+| 9 | `POST /auth/password/forgot` | publique | ForgotPasswordRequest → 202 vide | `identity.ForgotPassword` | — | 400, 422, 429 |
+| 10 | `POST /auth/password/reset` | publique | ResetPasswordRequest → 204 vide | `identity.ResetPassword` | — | 400, 422, 429 |
+| 11 | `POST /auth/password/verify-code` | publique | VerifyCodeRequest → 200 VerifyCodeResult | `identity.VerifyPasswordCode` | — | 400, 422, 429 |
 | 12 | `POST /auth/refresh` | cookie de rafraîchissement + CSRF | — → 200 AuthTokens + Set-Cookie | `identity.RefreshTokens` | — | 401, 403, 429 |
-| 13 | `POST /auth/register` | publique | RegisterRequest → 202 Accepted | `identity.Register` | — | 422, 429 |
-| 14 | `POST /consents` | publique | ConsentInput → 201 ConsentRecord | `identity.RecordConsent` | — | 422, 429 |
-| 15 | `DELETE /me` | client | EraseAccountRequest → 202 DataRequest | `identity.RequestErasure` | — | 401, 403, 409, 422 |
+| 13 | `POST /auth/register` | publique | RegisterRequest → 202 Accepted | `identity.Register` | — | 400, 422, 429 |
+| 14 | `POST /consents` | publique | ConsentInput → 201 ConsentRecord | `identity.RecordConsent` | — | 400, 422, 429 |
+| 15 | `DELETE /me` | client | EraseAccountRequest → 202 DataRequest | `identity.RequestErasure` | — | 400, 401, 403, 409, 422 |
 | 16 | `GET /me` | client | — → 200 Me | `identity.GetUser` | — | 401, 403 |
-| 17 | `PATCH /me` | client | MeUpdate → 200 Me | `identity.UpdateUser` | — | 401, 403, 422 |
+| 17 | `PATCH /me` | client | MeUpdate → 200 Me | `identity.UpdateUser` | — | 400, 401, 403, 422 |
 | 18 | `GET /me/company` | client | — → 200 Company | `identity.GetCompany` | — | 401, 403 |
-| 19 | `PUT /me/company` | client | CompanyInput → 200 Company | `identity.PutCompany` | — | 401, 403, 409, 422 |
+| 19 | `PUT /me/company` | client | CompanyInput → 200 Company | `identity.PutCompany` | — | 400, 401, 403, 409, 422 |
 | 20 | `GET /me/consents` | client | — → 200 ConsentRecord | `identity.GetConsents` | — | 401, 403 |
-| 21 | `PUT /me/consents` | client | ConsentInput → 200 ConsentRecord | `identity.RecordConsent` | — | 401, 403, 422 |
+| 21 | `PUT /me/consents` | client | ConsentInput → 200 ConsentRecord | `identity.RecordConsent` | — | 400, 401, 403, 422 |
 | 22 | `POST /me/data-export` | client | — → 202 DataRequest | `identity.RequestDataExport` | — | 401, 403, 409 |
 | 23 | `GET /me/data-requests` | client | — → 200 [DataRequest] | `identity.ListMyDataRequests` | — | 401, 403 |
-| 24 | `POST /me/email` | client | EmailChangeRequest → 202 Accepted | `identity.RequestEmailChange` | — | 401, 403, 409, 422, 429 |
-| 25 | `POST /me/email/confirm` | publique | VerifyEmailRequest → 204 vide | `identity.ConfirmEmailChange` | — | 422, 429 |
-| 26 | `POST /me/password` | client | ChangePasswordRequest → 204 vide | `identity.ChangePassword` | — | 401, 403, 409, 422, 429 |
-| 26b | `GET` · `PUT /me/preferences` | client | — → 200 Preferences · Preferences → 200 Preferences | `identity.GetPreferences` · `identity.PutPreferences` | — | 401, 403, 400, 422 |
+| 24 | `POST /me/email` | client | EmailChangeRequest → 202 Accepted | `identity.RequestEmailChange` | — | 400, 401, 403, 409, 422, 429 |
+| 25 | `POST /me/email/confirm` | publique | VerifyEmailRequest → 204 vide | `identity.ConfirmEmailChange` | — | 400, 422, 429 |
+| 26 | `POST /me/password` | client | ChangePasswordRequest → 204 vide | `identity.ChangePassword` | — | 400, 401, 403, 409, 422, 429 |
+| 26b | `GET /me/preferences` | client | — → 200 Preferences | `identity.GetPreferences` | — | 401, 403 |
+| 26c | `PUT /me/preferences` | client | Preferences → 200 Preferences | `identity.PutPreferences` | — | 400, 401, 403, 422 |
 
 ### Technique (gateway seul)
 
@@ -109,16 +110,17 @@ Légende de l'accès : `publique`, `client` (JWT `customer`), `personnel` (JWT `
 | # | Route | Accès | Corps → réponse | RPC | Permission | Erreurs |
 |---|---|---|---|---|---|---|
 | 29 | `POST /admin/auth/2fa/enroll` | jeton temporaire 2FA | — → 200 TwoFactorEnrollment | `identity.StaffEnrollTwoFactor` | — | 401, 409, 429 |
-| 30 | `POST /admin/auth/2fa/enroll/confirm` | jeton temporaire 2FA | TwoFactorCodeRequest → 200 StaffTokens | `identity.StaffConfirmTwoFactor` | — | 401, 409, 422, 429 |
-| 31 | `POST /admin/auth/2fa/verify` | jeton temporaire 2FA | TwoFactorCodeRequest → 200 StaffTokens | `identity.StaffVerifyTwoFactor` | — | 401, 409, 422, 429 |
-| 32 | `POST /admin/auth/invitation/accept` | publique | AcceptInvitationRequest → 200 StaffLoginResult | `identity.AcceptStaffInvitation` | — | 422, 429 |
-| 33 | `POST /admin/auth/login` | publique | StaffLoginRequest → 200 StaffLoginResult | `identity.StaffLogin` | — | 401, 422, 429 |
-| 34 | `POST /admin/auth/logout` | publique | LogoutRequest → 204 vide | `identity.StaffLogout` | — | 422, 429 |
+| 30 | `POST /admin/auth/2fa/enroll/confirm` | jeton temporaire 2FA | TwoFactorCodeRequest → 200 StaffTokens | `identity.StaffConfirmTwoFactor` | — | 400, 401, 409, 422, 429 |
+| 31 | `POST /admin/auth/2fa/verify` | jeton temporaire 2FA | TwoFactorCodeRequest → 200 StaffTokens | `identity.StaffVerifyTwoFactor` | — | 400, 401, 409, 422, 429 |
+| 32 | `POST /admin/auth/invitation/accept` | publique | AcceptInvitationRequest → 200 StaffLoginResult | `identity.AcceptStaffInvitation` | — | 400, 422, 429 |
+| 33 | `POST /admin/auth/login` | publique | StaffLoginRequest → 200 StaffLoginResult | `identity.StaffLogin` | — | 400, 401, 422, 429 |
+| 34 | `POST /admin/auth/logout` | publique | LogoutRequest → 204 vide | `identity.StaffLogout` | — | 400, 422, 429 |
 | 35 | `POST /admin/auth/logout-all` | personnel | — → 204 vide | `identity.StaffLogoutAll` | — | 401, 403, 409, 429 |
-| 36 | `POST /admin/auth/refresh` | publique | RefreshRequest → 200 StaffTokens | `identity.StaffRefresh` | — | 401, 422, 429 |
+| 36 | `POST /admin/auth/refresh` | publique | RefreshRequest → 200 StaffTokens | `identity.StaffRefresh` | — | 400, 401, 422, 429 |
 | 37 | `GET /admin/me` | personnel | — → 200 StaffMe | `identity.GetStaffProfile` | — | 401, 403 |
-| 38 | `POST /admin/me/password` | personnel | ChangePasswordRequest → 204 vide | `identity.ChangeStaffPassword` | — | 401, 403, 409, 422, 429 |
-| 38b | `GET` · `PUT /admin/me/preferences` | personnel | — → 200 Preferences · Preferences → 200 Preferences | `identity.GetPreferences` · `identity.PutPreferences` | — | 401, 403, 400, 422 |
+| 38 | `POST /admin/me/password` | personnel | ChangePasswordRequest → 204 vide | `identity.ChangeStaffPassword` | — | 400, 401, 403, 409, 422, 429 |
+| 38b | `GET /admin/me/preferences` | personnel | — → 200 Preferences | `identity.GetPreferences` | — | 401, 403 |
+| 38c | `PUT /admin/me/preferences` | personnel | Preferences → 200 Preferences | `identity.PutPreferences` | — | 400, 401, 403, 422 |
 
 ### Admin · Administration (identity)
 
@@ -126,17 +128,17 @@ Légende de l'accès : `publique`, `client` (JWT `customer`), `personnel` (JWT `
 |---|---|---|---|---|---|---|
 | 39 | `GET /admin/audit-log` | personnel | — → 200 AuditEntryCursorPage | `identity.ListAudit` | `audit:read` | 401, 403 |
 | 40 | `GET /admin/identity-settings` | personnel | — → 200 IdentitySettings | `identity.GetSettings` | `admin:read` | 401, 403 |
-| 41 | `PUT /admin/identity-settings` | personnel | IdentitySettings → 200 IdentitySettings | `identity.PutSettings` | `admin:write` | 401, 403, 422 |
+| 41 | `PUT /admin/identity-settings` | personnel | IdentitySettings → 200 IdentitySettings | `identity.PutSettings` | `admin:write` | 400, 401, 403, 422 |
 | 42 | `GET /admin/permissions` | personnel | — → 200 [Permission] | `identity.ListPermissions` | `admin:read` | 401, 403 |
 | 43 | `GET /admin/roles` | personnel | — → 200 [Role] | `identity.ListRoles` | `admin:read` | 401, 403 |
-| 44 | `POST /admin/roles` | personnel | RoleInput → 201 Role | `identity.CreateRole` | `admin:write` | 401, 403, 409, 422 |
+| 44 | `POST /admin/roles` | personnel | RoleInput → 201 Role | `identity.CreateRole` | `admin:write` | 400, 401, 403, 409, 422 |
 | 45 | `DELETE /admin/roles/{id}` | personnel | — → 204 vide | `identity.DeleteRole` | `admin:write` | 401, 403, 404, 409 |
 | 46 | `GET /admin/roles/{id}` | personnel | — → 200 Role | `identity.GetRole` | `admin:read` | 401, 403, 404 |
-| 47 | `PUT /admin/roles/{id}` | personnel | RoleInput → 200 Role | `identity.UpdateRole` | `admin:write` | 401, 403, 404, 409, 422 |
+| 47 | `PUT /admin/roles/{id}` | personnel | RoleInput → 200 Role | `identity.UpdateRole` | `admin:write` | 400, 401, 403, 404, 409, 422 |
 | 48 | `GET /admin/staff-users` | personnel | — → 200 StaffUserPage | `identity.ListStaffUsers` | `admin:read` | 401, 403 |
-| 49 | `POST /admin/staff-users` | personnel | StaffUserInput → 201 StaffUser | `identity.CreateStaffUser` | `admin:write` | 401, 403, 409, 422 |
+| 49 | `POST /admin/staff-users` | personnel | StaffUserInput → 201 StaffUser | `identity.CreateStaffUser` | `admin:write` | 400, 401, 403, 409, 422 |
 | 50 | `GET /admin/staff-users/{id}` | personnel | — → 200 StaffUser | `identity.GetStaffUser` | `admin:read` | 401, 403, 404 |
-| 51 | `PUT /admin/staff-users/{id}` | personnel | StaffUserInput → 200 StaffUser | `identity.UpdateStaffUser` | `admin:write` | 401, 403, 404, 409, 422 |
+| 51 | `PUT /admin/staff-users/{id}` | personnel | StaffUserInput → 200 StaffUser | `identity.UpdateStaffUser` | `admin:write` | 400, 401, 403, 404, 409, 422 |
 | 52 | `POST /admin/staff-users/{id}/deactivate` | personnel | — → 200 StaffUser | `identity.DeactivateStaffUser` | `admin:write` | 401, 403, 404, 409, 422 |
 | 53 | `POST /admin/staff-users/{id}/reactivate` | personnel | — → 200 StaffUser | `identity.ReactivateStaffUser` | `admin:write` | 401, 403, 404, 409, 422 |
 | 54 | `POST /admin/staff-users/{id}/resend-invitation` | personnel | — → 204 vide | `identity.ResendStaffInvitation` | `admin:write` | 401, 403, 404, 409, 422 |
@@ -149,12 +151,34 @@ Légende de l'accès : `publique`, `client` (JWT `customer`), `personnel` (JWT `
 | 56 | `GET /admin/companies` | personnel | — → 200 CompanyPage | `identity.ListCompanies` | `customers:read` | 401, 403 |
 | 57 | `GET /admin/companies/{id}` | personnel | — → 200 Company | `identity.GetCompanyById` | `customers:read` | 401, 403, 404 |
 | 58 | `POST /admin/companies/{id}/approve` | personnel | — → 200 Company | `identity.ApproveCompany` | `companies:approve` | 401, 403, 404, 409, 422 |
-| 59 | `POST /admin/companies/{id}/reject` | personnel | RejectCompanyRequest → 200 Company | `identity.RejectCompany` | `companies:approve` | 401, 403, 404, 409, 422 |
+| 59 | `POST /admin/companies/{id}/reject` | personnel | RejectCompanyRequest → 200 Company | `identity.RejectCompany` | `companies:approve` | 400, 401, 403, 404, 409, 422 |
 | 60 | `GET /admin/customers` | personnel | — → 200 CustomerAdminPage | `identity.ListCustomers` | `customers:read` | 401, 403 |
 | 61 | `GET /admin/customers/{id}` | personnel | — → 200 CustomerAdmin | `identity.GetCustomer` | `customers:read` | 401, 403, 404 |
-| 62 | `PATCH /admin/customers/{id}` | personnel | CustomerStatusUpdate → 200 CustomerAdmin | `identity.SetCustomerStatus` | `customers:write` | 401, 403, 404, 409, 422 |
+| 62 | `PATCH /admin/customers/{id}` | personnel | CustomerStatusUpdate → 200 CustomerAdmin | `identity.SetCustomerStatus` | `customers:write` | 400, 401, 403, 404, 409, 422 |
 | 63 | `GET /admin/data-requests` | personnel | — → 200 DataRequestPage | `identity.ListDataRequests` | `customers:read` | 401, 403 |
 | 64 | `POST /admin/data-requests/{id}/process` | personnel | — → 200 DataRequestAdmin | `identity.ProcessDataRequest` | `customers:privacy` | 401, 403, 404, 409, 422 |
+
+### Routes déjà présentes dans OpenAPI et le mapping, absentes de la table historique
+
+La table historique ci-dessus recensait 68 opérations. Le mapping courant contient 81 opérations pour ce périmètre : 76 Identity et 5 traitées par le gateway.
+
+| # | Route | Accès | Corps → réponse | RPC | Permission | Erreurs |
+|---|---|---|---|---|---|---|
+| 65 | `GET /auth/oauth/providers` | publique | — → 200 OAuthProviders | `identity.ListOAuthProviders` | — | 429 |
+| 66 | `POST /auth/login-alert/secure` | publique | SecureAccountRequest → 204 vide | `identity.SecureAccountFromAlert` | — | 400, 422, 429 |
+| 67 | `GET /me/sessions` | client | — → 200 MySessionList | `identity.ListMySessions` | — | 401, 403 |
+| 68 | `DELETE /me/sessions/{id}` | client | — → 204 vide | `identity.RevokeMySession` | — | 401, 403, 404 |
+| 69 | `POST /me/sessions/revoke-others` | client | — → 200 RevokedCount | `identity.RevokeMyOtherSessions` | — | 401, 403 |
+| 70 | `GET /me/login-activity?page=&pageSize=` | client | — → 200 LoginEventPage | `identity.ListMyLoginEvents` | — | 401, 403 |
+| 71 | `GET /me/images/{kind}` | client | — → 200 MyImage | `identity.GetMyImage` | — | 401, 403, 404 |
+| 72 | `PUT /me/images/{kind}` | client | MyImageUpload → 200 MyImageSaved | `identity.PutMyImage` | — | 400, 401, 403, 422 |
+| 73 | `DELETE /me/images/{kind}` | client | — → 204 vide | `identity.DeleteMyImage` | — | 401, 403 |
+| 74 | `POST /admin/uploads` | personnel | ImageUpload → 201 ImageUploaded | `gateway` | `media:write` | 400, 401, 403, 422 |
+| 75 | `GET /files/{name}` | publique | — → 200 image binaire | `gateway` | — | 404 |
+| 76 | `PUT /me/login-alerts` | client | LoginAlertsPreference → 200 LoginAlertsPreference | `identity.SetLoginAlerts` | — | 400, 401, 403 |
+| 77 | `GET /admin/service-health` | personnel | — → 200 ServiceHealthReport | `gateway` | `engine:read` | 401, 403 |
+
+`kind`, `id` et `name` sont des paramètres de chemin ; `/me/login-activity` accepte aussi `page` et `pageSize` en query. Les déclarations OpenAPI restent la source de vérité pour les formats, en-têtes et réponses détaillées.
 
 ---
 
@@ -194,12 +218,12 @@ Non vérifié : Firefox et Safari (non installés ici) et le vrai Google. À val
 
 ## 7. État d'implémentation (mesuré, pas déclaré)
 
-Règle : « écrit » n'est pas « validé ». Une ligne n'est marquée **exécuté** que si un test l'a réellement fait tourner (mémoire **et** PostgreSQL réel pour identity). Dernière mesure : **61 RPC sur 66** implémentés dans `grpcserver`.
+Règle : « écrit » n'est pas « validé ». Une ligne n'est marquée **exécuté** que si un test l'a réellement fait tourner (mémoire **et** PostgreSQL réel pour identity). Mesure actuelle : **71 RPC sur 76** implémentés dans `grpcserver`.
 
 | Élément | État | Preuve |
 |---|---|---|
 | `pkg/` (erreurs, RFC 9457, JWT EdDSA + JWKS, ralentissement, événements, logs expurgés) | écrit, **exécuté** | tests `pkg/*` |
-| identity : domaine, cas d'usage | **61 / 66 RPC** (comptes, sessions, rotation et rejeu, mot de passe oublié, OAuth, personnel + 2FA, invitations, rôles, clients, entreprises, audit, réglages, préférences, profil, changement d'e-mail, entreprise du compte, consentements, contrôle de permission) | suite partagée exécutée sur **mémoire et PostgreSQL réel** |
+| identity : domaine, cas d'usage | **71 / 76 RPC** (comptes, sessions, rotation et rejeu, mot de passe oublié, OAuth, personnel + 2FA, invitations, rôles, clients, entreprises, audit, réglages, préférences, profil, changement d'e-mail, entreprise du compte, consentements, contrôle de permission) | suite partagée exécutée sur **mémoire et PostgreSQL réel** |
 | identity : **5 RPC manquantes** (toutes RGPD) | `RequestErasure`, `RequestDataExport`, `ListMyDataRequests`, `ListDataRequests`, `ProcessDataRequest` — en attente de vos décisions (§9) | répondent `UNIMPLEMENTED` |
 | gateway : serveur généré (ogen) + CORS, CSRF, débit, en-têtes, JWT locaux | **exécuté** (tests CSRF, cookie, rotation, débit connexion et inscription, permissions du personnel) | `gateway/internal/server/*_test.go` |
 | gateway : **5 routes** RGPD (`DELETE /me`, `/me/data-export`, `/me/data-requests`, `/admin/data-requests` ×2) | répondent **501** | `api.UnimplementedHandler` |
@@ -214,11 +238,13 @@ Règle : « écrit » n'est pas « validé ». Une ligne n'est marquée **exécu
 
 ## 8. Préférences d'interface (`/me/preferences`, `/admin/me/preferences`)
 
-Préférences d'affichage d'un compte, synchronisées entre ses appareils (aujourd'hui : le guide visuel — activé, animations, visites déjà faites).
+Préférences d'interface d'un compte, synchronisées entre ses appareils : le guide visuel et, dans un ajout à revalider, les catégories de boutique préférées.
 
 - **Le compte est toujours celui du jeton**, jamais un identifiant fourni par l'appelant : on ne peut ni lire ni écrire celles d'un autre. Le corps refuse les champs inconnus (`additionalProperties: false`).
 - **Deux mondes séparés** : personnel (`/admin/me/preferences`, jeton du personnel, aucune permission requise) et clients (`/me/preferences`, jeton client). Un jeton de l'un n'ouvre pas la route de l'autre.
-- **`PUT` remplace l'ensemble** (dernière écriture gagnante). Un compte qui n'a rien enregistré reçoit les défauts : guide actif, animations `auto`, aucune visite faite. `seen` vaut `[]`, jamais `null`.
+- **Point de contrat à arbitrer :** la description générale de `PUT` indique un remplacement complet, tandis que le champ OpenAPI `shop` et l'adaptateur Gateway actuels conservent les catégories si `shop` est omis. Ne pas traiter cette sémantique comme validée avant décision.
+- Le nouvel ajout `ShopPreferences`/`Preferences.shop` n'est pas approuvé par le présent audit. Il faut décider s'il concerne uniquement les clients ou aussi les comptes du personnel, et si l'absence de `shop` signifie « conserver » ou « remplacer par défaut ».
+- Un compte qui n'a rien enregistré reçoit les défauts : guide actif, animations `auto`, aucune visite faite ; `seen` vaut `[]`, jamais `null`.
 - **Bornes** : au plus 200 visites, identifiants `^[a-z0-9-]{1,64}$` sans doublon (vérifiés au gateway, dans le domaine et par `CHECK` en base pour le nombre et les valeurs de `animations`).
 - **Stockage** : table `user_preferences` (migration 00007), un propriétaire exactement (client OU membre du personnel, clés étrangères `ON DELETE CASCADE` : supprimer le compte efface ses préférences).
 - **Pas d'entrée d'audit** : ce sont des réglages d'affichage personnels, sans effet sur la sécurité ni sur les données de l'entreprise.

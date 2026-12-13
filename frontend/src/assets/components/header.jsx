@@ -54,7 +54,7 @@ const FALLBACK_NAV = [
   { name: "Animalerie", slug: "animalerie" },
 ];
 
-export default function Header() {
+export default function Header({ showCategoryNav = true }) {
   const { t, lang } = useI18n();
 
   const user = useAuth((a) => a.user);
@@ -99,6 +99,9 @@ export default function Header() {
     const ctx = gsap.context(() => {
       gsap.from("[data-header]", {
         y: -12,
+        rotationX: -75,
+        transformPerspective: 900,
+        transformOrigin: "50% 0%",
         opacity: 0,
         duration: 0.6,
         stagger: 0.07,
@@ -135,6 +138,7 @@ export default function Header() {
   }, [locationOpen]);
 
   useEffect(() => {
+    if (!showCategoryNav) return undefined;
     const element = categoryNavRef.current;
     if (!element) return undefined;
 
@@ -152,7 +156,7 @@ export default function Header() {
       element.removeEventListener("scroll", updatePosition);
       window.removeEventListener("resize", updatePosition);
     };
-  }, [categoryNavKey]);
+  }, [categoryNavKey, showCategoryNav]);
 
   const closeMenu = () => setMenuOpen(false);
   const shift = (d) =>
@@ -290,12 +294,13 @@ export default function Header() {
             className="min-w-0 w-full"
             prefix={<Ticket size={20} strokeWidth={1.8} className="text-gray-500" />}
             buttonTone="dark"
+            flipPlaceholder
           />
         </div>
 
         <div className="ml-auto flex items-center gap-2 lg:ml-0 lg:gap-4">
           {/* Livrer à */}
-          <div ref={locationRef} className="relative hidden xl:block">
+          <div ref={locationRef} className={`relative hidden ${showCategoryNav ? "xl:block" : "lg:block"}`}>
             <button
               type="button"
               aria-haspopup="dialog"
@@ -406,50 +411,53 @@ export default function Header() {
           className="min-w-0 w-full"
           prefix={<Ticket size={18} strokeWidth={1.8} className="text-gray-500" />}
           buttonTone="dark"
+          flipPlaceholder
         />
       </div>
 
       {/* 3. LIGNE DES CATÉGORIES */}
-      <nav
-        data-header
-        aria-label="Catégories"
-        className="relative z-10 hidden items-center gap-3 px-6 pb-4 pt-1 lg:flex xl:px-[7%]"
-      >
-        <div
-          ref={categoryNavRef}
-          className="flex min-w-0 flex-1 items-center gap-6 overflow-x-auto [scrollbar-width:none]"
+      {showCategoryNav && (
+        <nav
+          data-header
+          aria-label="Catégories"
+          className="relative z-10 hidden items-center gap-3 px-6 pb-4 pt-1 lg:flex xl:px-[7%]"
         >
-          {navItems.map((c) => (
-            <NavLink
-              key={c.slug}
-              to={`/category?cat=${c.slug}`}
-              className={`whitespace-nowrap text-[13px] font-medium transition-colors hover:text-sky-700 ${
-                c.highlight ? "text-black" : "text-black"
-              }`}
-            >
-              {c.name}
-            </NavLink>
-          ))}
-        </div>
-        {categoryNavHasOverflow && (
-          <button
-            type="button"
-            aria-label={t(
-              categoryNavAtEnd
-                ? "header.categories.previous"
-                : "header.categories.next"
-            )}
-            onClick={shiftCategories}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-night hover:bg-gray-100"
+          <div
+            ref={categoryNavRef}
+            className="flex min-w-0 flex-1 items-center gap-6 overflow-x-auto [scrollbar-width:none]"
           >
-            {categoryNavAtEnd ? (
-              <ChevronLeft size={20} aria-hidden="true" />
-            ) : (
-              <ChevronRight size={20} aria-hidden="true" />
-            )}
-          </button>
-        )}
-      </nav>
+            {navItems.map((c) => (
+              <NavLink
+                key={c.slug}
+                to={`/category?cat=${c.slug}`}
+                className={`whitespace-nowrap text-[13px] font-medium transition-colors hover:text-sky-700 ${
+                  c.highlight ? "text-black" : "text-black"
+                }`}
+              >
+                {c.name}
+              </NavLink>
+            ))}
+          </div>
+          {categoryNavHasOverflow && (
+            <button
+              type="button"
+              aria-label={t(
+                categoryNavAtEnd
+                  ? "header.categories.previous"
+                  : "header.categories.next"
+              )}
+              onClick={shiftCategories}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-night hover:bg-gray-100"
+            >
+              {categoryNavAtEnd ? (
+                <ChevronLeft size={20} aria-hidden="true" />
+              ) : (
+                <ChevronRight size={20} aria-hidden="true" />
+              )}
+            </button>
+          )}
+        </nav>
+      )}
 
       <div className="border-b border-gray-200" />
 

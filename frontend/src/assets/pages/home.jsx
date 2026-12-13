@@ -9,7 +9,7 @@ import Storefront from "../components/storefront/Storefront.jsx";
 import Reviews from "../components/Reviews.jsx";
 import MissionSection from "../components/sections/MissionSection.jsx";
 import { useI18n } from "../i18n/i18nContext.js";
-import { fetchBrands, fetchCategories, fetchSectors, useAsync } from "../lib/catalog.js";
+import { fetchCategories, fetchSectors, useAsync } from "../lib/catalog.js";
 import { fetchHomeSettings, fetchPage, fetchPartners, leadParagraphs } from "../lib/content.js";
 import { MarkdownInline } from "../components/Markdown.jsx";
 import { useSite } from "../store/siteStore.js";
@@ -25,10 +25,9 @@ export default function Home() {
   const CLAIMS = SITE.claims;
   const CATEGORIES = useAsync(fetchCategories, [lang]).data ?? [];
   const SECTORS = useAsync(fetchSectors, [lang]).data ?? [];
-  // Partenaires saisis au backoffice ; à défaut, les logos des marques.
+  // Partenaires saisis au backoffice (les marques du catalogue ont leur propre carrousel dans la vitrine).
   const partners = useAsync(() => fetchPartners().catch(() => []), [lang]).data ?? [];
-  const brandLogos = (useAsync(fetchBrands, [lang]).data ?? []).filter((b) => b.logoUrl).map((b) => ({ to: b.logoUrl, label: b.name }));
-  const logoLinks = partners.length > 0 ? partners.map((p) => ({ to: p.logoUrl, label: p.name, href: p.link || "" })) : brandLogos;
+  const logoLinks = partners.map((p) => ({ to: p.logoUrl, label: p.name, href: p.link || "" }));
   const home = useAsync(() => fetchHomeSettings().catch(() => ({})), [lang]).data ?? {};
   // Texte saisi au backoffice dans la langue courante (à défaut le français), sinon le texte par défaut du site.
   const own = (key, fallback) => home[key]?.[lang] || home[key]?.fr || fallback;
@@ -48,7 +47,7 @@ export default function Home() {
   // saisies au backoffice (Contenu du site › Informations du site) ; une valeur absente n'est pas déclarée.
   const sameAs = [SITE.linkedinUrl, SITE.facebookUrl, SITE.youtubeUrl].filter(Boolean);
   const structured = [
-    { "@context": "https://schema.org", "@type": "WebSite", name: "FilterFinder", url: `${SITE_URL}/`, inLanguage: "fr" },
+    { "@context": "https://schema.org", "@type": "WebSite", name: "Expertises Services Holding", url: `${SITE_URL}/`, inLanguage: "fr" },
     ...(SITE.name ? [{
       "@context": "https://schema.org", "@type": "Organization", name: SITE.name, url: `${SITE_URL}/`,
       logo: absoluteUrl(SITE.logoUrl || "/img/logo/web-app-manifest-512x512.png"),
@@ -70,7 +69,7 @@ export default function Home() {
       {/* 1. Vitrine : tout est saisi au backoffice (cartes, offres, réglages de l'accueil) */}
       <Storefront tree={CATEGORIES} logos={logoLinks} home={home} />
 
-      {/* 2. Secteurs */}
+      {/* 2. Secteurs 
       <HomeSection id="sectors" data-guide="home-sectors" contained={false}>
         <Container className="grid bg-white gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div>
@@ -116,12 +115,12 @@ export default function Home() {
             ))}
           </ul>
         </Container>
-      </HomeSection>
+      </HomeSection>*/}
 
-      {/* 3. Mission */}
-      <MissionSection />
+      {/* 3. Mission 
+      <MissionSection />*/}
 
-      {/* 4. Histoire */}
+      {/* 4. Histoire 
       <HomeSection id="story" contained={false}>
         <Container>
           <div className="relative grid overflow-hidden rounded-panel bg-navy text-white md:grid-cols-2">
@@ -149,10 +148,10 @@ export default function Home() {
             </div>
           </div>
         </Container>
-      </HomeSection>
+      </HomeSection>*/}
 
-      {/* 5. Preuve sociale */}
-      <Reviews />
+      {/* 5. Preuve sociale 
+      <Reviews />*/}
     </div>
   );
 }

@@ -30,8 +30,8 @@ func (s *Store) LoadPreferences(ctx context.Context, kind domain.PrincipalKind, 
 		return nil, err
 	}
 	var p domain.Preferences
-	err = s.q(ctx).QueryRow(ctx, `SELECT guide_enabled, guide_animations, guide_seen FROM user_preferences WHERE `+col+` = $1`, id).
-		Scan(&p.Guide.Enabled, &p.Guide.Animations, &p.Guide.Seen)
+	err = s.q(ctx).QueryRow(ctx, `SELECT guide_enabled, guide_animations, guide_seen, shop_categories FROM user_preferences WHERE `+col+` = $1`, id).
+		Scan(&p.Guide.Enabled, &p.Guide.Animations, &p.Guide.Seen, &p.Shop.Categories)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -40,6 +40,9 @@ func (s *Store) LoadPreferences(ctx context.Context, kind domain.PrincipalKind, 
 	}
 	if p.Guide.Seen == nil {
 		p.Guide.Seen = []string{}
+	}
+	if p.Shop.Categories == nil {
+		p.Shop.Categories = []string{}
 	}
 	return &p, nil
 }
@@ -53,9 +56,13 @@ func (s *Store) SavePreferences(ctx context.Context, kind domain.PrincipalKind, 
 	if seen == nil {
 		seen = []string{}
 	}
-	_, err = s.q(ctx).Exec(ctx, `INSERT INTO user_preferences (`+col+`, guide_enabled, guide_animations, guide_seen, updated_at) VALUES ($1, $2, $3, $4, $5)
+	cats := p.Shop.Categories
+	if cats == nil {
+		cats = []string{}
+	}
+	_, err = s.q(ctx).Exec(ctx, `INSERT INTO user_preferences (`+col+`, guide_enabled, guide_animations, guide_seen, shop_categories, updated_at) VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (`+col+`) WHERE `+col+` IS NOT NULL DO UPDATE SET guide_enabled = EXCLUDED.guide_enabled, guide_animations = EXCLUDED.guide_animations,
-		guide_seen = EXCLUDED.guide_seen, updated_at = EXCLUDED.updated_at`, id, p.Guide.Enabled, p.Guide.Animations, seen, at)
+		guide_seen = EXCLUDED.guide_seen, shop_categories = EXCLUDED.shop_categories, updated_at = EXCLUDED.updated_at`, id, p.Guide.Enabled, p.Guide.Animations, seen, cats, at)
 	var pe *pgconn.PgError
 	if errors.As(err, &pe) && pe.Code == "23503" { // clé étrangère : le compte n'existe pas
 		return application.ErrNotFound

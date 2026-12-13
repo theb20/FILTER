@@ -16,11 +16,37 @@ func toPreferences(p *identityv1.Preferences) api.Preferences {
 	if seen == nil {
 		seen = []string{}
 	}
-	return api.Preferences{Guide: api.GuidePreferences{Enabled: g.GetEnabled(), Animations: api.GuidePreferencesAnimations(g.GetAnimations()), Seen: seen}}
+	cats := p.GetShop().GetCategories()
+	if cats == nil {
+		cats = []string{}
+	}
+	return api.Preferences{
+		Guide: api.GuidePreferences{Enabled: g.GetEnabled(), Animations: api.GuidePreferencesAnimations(g.GetAnimations()), Seen: seen},
+		Shop:  api.NewOptShopPreferences(api.ShopPreferences{Categories: cats}),
+	}
 }
 
-func fromPreferences(p *api.Preferences) *identityv1.Preferences {
-	return &identityv1.Preferences{Guide: &identityv1.GuidePreferences{Enabled: p.Guide.Enabled, Animations: string(p.Guide.Animations), Seen: p.Guide.Seen}}
+// fromPreferences : la section « boutique » absente de la requête reprend la valeur enregistrée (`current`), pour que
+// l'écran qui n'envoie que le guide (backoffice, visites guidées) n'efface pas les catégories préférées.
+func fromPreferences(p *api.Preferences, current *identityv1.Preferences) *identityv1.Preferences {
+	shop := current.GetShop()
+	if s, ok := p.Shop.Get(); ok {
+		shop = &identityv1.ShopPreferences{Categories: s.Categories}
+	}
+	return &identityv1.Preferences{Guide: &identityv1.GuidePreferences{Enabled: p.Guide.Enabled, Animations: string(p.Guide.Animations), Seen: p.Guide.Seen}, Shop: shop}
+}
+
+// mergedPut enregistre les préférences ; si la section « boutique » manque, elle relit d'abord la valeur enregistrée.
+func (h *handler) mergedPut(ctx context.Context, kind identityv1.PrincipalKind, sub string, req *api.Preferences) (*identityv1.PutPreferencesResponse, error) {
+	var current *identityv1.Preferences
+	if !req.Shop.Set {
+		cur, err := h.id.GetPreferences(ctx, &identityv1.GetPreferencesRequest{Kind: kind, PrincipalId: sub})
+		if err != nil {
+			return nil, err
+		}
+		current = cur.GetPreferences()
+	}
+	return h.id.PutPreferences(ctx, &identityv1.PutPreferencesRequest{Kind: kind, PrincipalId: sub, Preferences: fromPreferences(req, current)})
 }
 
 func (h *handler) AdminGetMyPreferences(ctx context.Context) (api.AdminGetMyPreferencesRes, error) {
@@ -39,7 +65,7 @@ func (h *handler) AdminPutMyPreferences(ctx context.Context, req *api.Preference
 	sub := claimsFrom(ctx).Subject
 	ctx, cancel := h.staffCtx(ctx)
 	defer cancel()
-	res, err := h.id.PutPreferences(ctx, &identityv1.PutPreferencesRequest{Kind: identityv1.PrincipalKind_PRINCIPAL_KIND_STAFF, PrincipalId: sub, Preferences: fromPreferences(req)})
+	res, err := h.mergedPut(ctx, identityv1.PrincipalKind_PRINCIPAL_KIND_STAFF, sub, req)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +89,7 @@ func (h *handler) PutMyPreferences(ctx context.Context, req *api.Preferences) (a
 	sub := claimsFrom(ctx).Subject
 	ctx, cancel := h.rpc(ctx)
 	defer cancel()
-	res, err := h.id.PutPreferences(ctx, &identityv1.PutPreferencesRequest{Kind: identityv1.PrincipalKind_PRINCIPAL_KIND_CUSTOMER, PrincipalId: sub, Preferences: fromPreferences(req)})
+	res, err := h.mergedPut(ctx, identityv1.PrincipalKind_PRINCIPAL_KIND_CUSTOMER, sub, req)
 	if err != nil {
 		return nil, err
 	}

@@ -22,7 +22,10 @@ func principalFromProto(k identityv1.PrincipalKind, id string) (domain.Principal
 }
 
 func prefsToProto(p domain.Preferences) *identityv1.Preferences {
-	return &identityv1.Preferences{Guide: &identityv1.GuidePreferences{Enabled: p.Guide.Enabled, Animations: p.Guide.Animations, Seen: append([]string{}, p.Guide.Seen...)}}
+	return &identityv1.Preferences{
+		Guide: &identityv1.GuidePreferences{Enabled: p.Guide.Enabled, Animations: p.Guide.Animations, Seen: append([]string{}, p.Guide.Seen...)},
+		Shop:  &identityv1.ShopPreferences{Categories: append([]string{}, p.Shop.Categories...)},
+	}
 }
 
 func (s *Server) GetPreferences(ctx context.Context, r *identityv1.GetPreferencesRequest) (*identityv1.GetPreferencesResponse, error) {
@@ -43,7 +46,8 @@ func (s *Server) PutPreferences(ctx context.Context, r *identityv1.PutPreference
 		return nil, apperr.ToGRPC(err)
 	}
 	g := r.GetPreferences().GetGuide()
-	in := domain.Preferences{Guide: domain.GuidePreferences{Enabled: g.GetEnabled(), Animations: g.GetAnimations(), Seen: g.GetSeen()}}
+	in := domain.Preferences{Guide: domain.GuidePreferences{Enabled: g.GetEnabled(), Animations: g.GetAnimations(), Seen: g.GetSeen()},
+		Shop: domain.ShopPreferences{Categories: r.GetPreferences().GetShop().GetCategories()}}
 	p, err := s.Svc.PutPreferences(ctx, kind, r.GetPrincipalId(), in)
 	if err != nil {
 		return nil, apperr.ToGRPC(err)

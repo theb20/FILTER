@@ -37,7 +37,7 @@ export default async function OperationPage({ params, searchParams }: { params: 
         action={<Badge tone={OP_STATUS_TONE[o.status]}>{OP_STATUS_LABEL[o.status]}</Badge>} />
       {ok && NOTICES[ok] && <Notice kind="ok">{NOTICES[ok]}</Notice>}
 
-      <Card title="Détail">
+      <Card guide="operation-summary" title="Détail">
         <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
           <div className="flex justify-between"><dt className="text-slate">Catégorie</dt><dd className="font-medium text-night">{o.categoryLabel}</dd></div>
           <div className="flex justify-between"><dt className="text-slate">{o.kind === "expense" ? "Fournisseur" : "Client"}</dt><dd className="font-medium text-night">{o.thirdPartyName ?? "—"}</dd></div>
@@ -63,7 +63,7 @@ export default async function OperationPage({ params, searchParams }: { params: 
         </Card>
       )}
 
-      <Card title="Comptabilisation" description="L'écriture est créée en brouillon ; elle compte dans les états seulement une fois validée par une autre personne.">
+      <Card guide="operation-bookkeeping" title="Comptabilisation" description="L'écriture est créée en brouillon ; elle compte dans les états seulement une fois validée par une autre personne.">
         {!o.entryId && write && (
           <ActionForm action={generateEntry.bind(null, id)} submit="Générer l'écriture (brouillon)" className="flex flex-wrap items-end gap-3">
             <label className="block text-sm font-medium text-night">Journal<select name="journalId" required defaultValue="" className={`${inputCls} mt-1 w-64`}><option value="" disabled>— Choisir —</option>{jrn.map((j) => <option key={j.id} value={j.id}>{j.code} — {j.label}</option>)}</select></label>
@@ -75,7 +75,7 @@ export default async function OperationPage({ params, searchParams }: { params: 
       </Card>
 
       {o.settlementMode === "on_account" && o.entryId && (
-        <Card title="Règlements" description={`Réglé : ${fmtMoney(o.settledAmount, cur)} sur ${fmtMoney(o.amountGross, cur)} · reste ${fmtMoney(o.remaining, cur)}`}>
+        <Card guide="operation-settlements" title="Règlements" description={`Réglé : ${fmtMoney(o.settledAmount, cur)} sur ${fmtMoney(o.amountGross, cur)} · reste ${fmtMoney(o.remaining, cur)}`}>
           {o.payments.length > 0 && (
             <ul className="mb-4 divide-y divide-line text-sm">
               {o.payments.map((p) => (
@@ -99,7 +99,7 @@ export default async function OperationPage({ params, searchParams }: { params: 
         </Card>
       )}
 
-      <Card title={`Pièces justificatives (${atts.items.length})`} description="PDF, PNG ou JPEG, 5 Mo au maximum. Le format est vérifié sur le contenu du fichier.">
+      <Card guide="operation-attachments" title={`Pièces justificatives (${atts.items.length})`} description="PDF, PNG ou JPEG, 5 Mo au maximum. Le format est vérifié sur le contenu du fichier.">
         {atts.items.length > 0 && (
           <ul className="mb-4 divide-y divide-line text-sm">
             {atts.items.map((a) => (

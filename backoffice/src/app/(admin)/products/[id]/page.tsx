@@ -41,7 +41,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const st = product.status;
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="w-full min-w-0 space-y-5">
       <PageHeader breadcrumb={[{ label: "Produits", href: "/products" }, { label: "Détail" }]} title={t(product.name)} subtitle={`${product.sku} · ${cat ? t(cat.name) : "—"} · version ${product.version}`} action={<Badge tone={PRODUCT_STATUS_TONE[st]}>{PRODUCT_STATUS_LABEL[st]}</Badge>} />
       {ok && NOTICES[ok] && <Notice kind="ok">{NOTICES[ok]}</Notice>}
 
@@ -59,16 +59,18 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         </Card>
       )}
 
-      <Card guide="product-sheet">
-        <h2 className="mb-3 text-lg font-semibold text-night">Fiche</h2>
+      <section data-guide="product-sheet" className="min-w-0">
         {editable ? (
-          <ActionForm action={updateProduct.bind(null, id)} submit="Enregistrer">
+          <ActionForm action={updateProduct.bind(null, id)} submit="Enregistrer les modifications" className="space-y-6">
             <ProductForm product={product} categoryId={product.categoryId} categoryName={cat ? t(cat.name) : "—"} defs={defs} brands={brands.items} sectors={sectors.items} />
           </ActionForm>
         ) : (
-          <p className="text-sm text-slate">{st === "archived" ? "Produit archivé : restaurez-le pour le modifier." : "Vous n'avez pas la permission de modifier ce produit."}</p>
+          <Card>
+            <h2 className="mb-3 text-lg font-semibold text-night">Fiche</h2>
+            <p className="text-sm text-slate">{st === "archived" ? "Produit archivé : restaurez-le pour le modifier." : "Vous n'avez pas la permission de modifier ce produit."}</p>
+          </Card>
         )}
-      </Card>
+      </section>
 
       <section data-guide="product-history">
         <h2 className="mb-3 text-lg font-semibold text-night">Historique ({versions.items.length})</h2>

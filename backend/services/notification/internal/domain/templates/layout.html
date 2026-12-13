@@ -3,106 +3,94 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="supported-color-schemes" content="light dark" />
+    <meta name="color-scheme" content="light" />
+    <meta name="supported-color-schemes" content="light" />
     <title>{{ .Subject }}</title>
+    <style>
+      @media screen and (max-width: 620px) {
+        .email-gutter { padding: 8px 0 !important; }
+        .email-hero { padding: 34px 24px 38px !important; }
+        .email-title { font-size: 25px !important; letter-spacing: 3px !important; }
+        .email-content { padding: 28px 24px !important; }
+        .email-footer { padding: 24px !important; }
+      }
+    </style>
   </head>
-  <body style="margin:0; padding:0; background-color:#f8f8f8; -webkit-font-smoothing:antialiased;">
-    <!-- Aperçu affiché par la boîte de réception, puis masqué. -->
+  <body style="margin:0; padding:0; background-color:#e8e8e8; -webkit-font-smoothing:antialiased;">
     <div style="display:none; max-height:0; overflow:hidden; opacity:0; mso-hide:all;">{{ .Preheader }}</div>
-    <div style="display:none; max-height:0; overflow:hidden;">&#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847;</div>
+    <div style="display:none; max-height:0; overflow:hidden;">&#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847; &#8199;&#65279;&#847;</div>
 
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8f8f8;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#e8e8e8;">
       <tr>
-        <td align="center" style="padding:24px 12px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px; width:100%; background-color:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,0.08);">
-
-            <!-- Bandeau -->
+        <td class="email-gutter" align="center" style="padding:24px 12px;">
+          <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:640px; background-color:#ffffff;">
             <tr>
-              <td style="background-color:#131921; padding:20px 28px;">
-                <span style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:19px; font-weight:700; color:#ffffff; letter-spacing:-0.2px;">{{ .BrandName }}</span>
-              </td>
-            </tr>
-
-            <!-- Corps -->
-            <tr>
-              <td style="padding:32px 28px 8px 28px; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-                <h1 style="margin:0 0 16px 0; font-size:21px; line-height:1.3; font-weight:700; color:#131921;">{{ .Title }}</h1>
-                {{ range .Paragraphs }}
-                <p style="margin:0 0 14px 0; font-size:15px; line-height:1.6; color:#333333;">{{ . }}</p>
+              <td class="email-hero" align="center" bgcolor="#111111" style="padding:42px 48px 46px; background-color:#111111; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; text-align:center;">
+                <p style="margin:0 0 34px; color:#ffffff; font-size:13px; font-weight:700; letter-spacing:3px; line-height:1.4; text-transform:uppercase;">{{ .BrandName }}</p>
+                <h1 class="email-title" style="margin:0 auto 18px; max-width:500px; color:#ffffff; font-size:31px; font-weight:700; letter-spacing:4px; line-height:1.2; text-transform:uppercase;">{{ .Title }}</h1>
+                {{ range $i, $p := .Paragraphs }}
+                  {{ if eq $i 0 }}
+                  <p style="margin:0 auto 24px; max-width:460px; color:#d5d5d5; font-size:14px; line-height:1.65;">{{ $p }}</p>
+                  {{ end }}
+                {{ end }}
+                {{ if .CTAURL }}
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;">
+                  <tr>
+                    <td align="center" bgcolor="#ffffff" style="background-color:#ffffff; border-radius:28px;">
+                      <a href="{{ .CTAURL }}" style="display:inline-block; padding:13px 30px; border-radius:28px; color:#111111; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:12px; font-weight:700; letter-spacing:1.5px; line-height:1.2; text-decoration:none; text-transform:uppercase;">{{ .CTALabel }}</a>
+                    </td>
+                  </tr>
+                </table>
                 {{ end }}
               </td>
             </tr>
 
-            {{ if .Code }}
-            <!-- Code à recopier -->
             <tr>
-              <td style="padding:8px 28px 4px 28px;">
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <td class="email-content" style="padding:38px 48px 42px; background-color:#ffffff; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+                {{ range $i, $p := .Paragraphs }}
+                  {{ if gt $i 0 }}
+                  <p style="margin:0 0 16px; color:#292929; font-size:15px; line-height:1.7;">{{ $p }}</p>
+                  {{ end }}
+                {{ end }}
+
+                {{ if .Code }}
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 22px;">
                   <tr>
-                    <td align="center" style="background-color:#f4f5f7; border:1px solid #e3e5e8; border-radius:10px; padding:18px 12px;">
-                      <span style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace; font-size:30px; font-weight:700; letter-spacing:7px; color:#131921;">{{ .Code }}</span>
+                    <td align="center" bgcolor="#f2f2f2" style="padding:20px 12px; background-color:#f2f2f2;">
+                      <span style="color:#111111; font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace; font-size:30px; font-weight:700; letter-spacing:7px;">{{ .Code }}</span>
                     </td>
                   </tr>
                 </table>
-              </td>
-            </tr>
-            {{ end }}
+                {{ end }}
 
-            {{ if .CTAURL }}
-            <!-- Bouton d'action -->
-            <tr>
-              <td align="center" style="padding:20px 28px 8px 28px;">
-                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-                  <tr>
-                    <td align="center" style="background-color:#F7BE14; border-radius:8px;">
-                      <a href="{{ .CTAURL }}" style="display:inline-block; padding:13px 30px; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:15px; font-weight:700; color:#131921; text-decoration:none; border-radius:8px;">{{ .CTALabel }}</a>
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-            <!-- Repli : le lien en clair, pour les clients qui n'affichent pas le bouton. -->
-            <tr>
-              <td style="padding:12px 28px 4px 28px; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-                <p style="margin:0; font-size:12px; line-height:1.6; color:#6b7280;">
-                  {{ .FallbackLabel }}<br />
-                  <a href="{{ .CTAURL }}" style="color:#1f5fbf; word-break:break-all;">{{ .CTAURL }}</a>
-                </p>
-              </td>
-            </tr>
-            {{ end }}
-
-            {{ if .Rows }}
-            <!-- Détails (paires libellé / valeur) -->
-            <tr>
-              <td style="padding:12px 28px 4px 28px;">
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; border:1px solid #e3e5e8; border-radius:10px;">
+                {{ if .Rows }}
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 22px; border-collapse:collapse; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
                   {{ range .Rows }}
                   <tr>
-                    <td style="padding:10px 14px; font-size:13px; color:#6b7280; border-bottom:1px solid #f0f1f3;">{{ .Label }}</td>
-                    <td align="right" style="padding:10px 14px; font-size:13px; font-weight:600; color:#131921; border-bottom:1px solid #f0f1f3;">{{ .Value }}</td>
+                    <td style="padding:12px 0; border-bottom:1px solid #e8e8e8; color:#666666; font-size:13px; line-height:1.5;">{{ .Label }}</td>
+                    <td align="right" style="padding:12px 0; border-bottom:1px solid #e8e8e8; color:#111111; font-size:13px; font-weight:700; line-height:1.5;">{{ .Value }}</td>
                   </tr>
                   {{ end }}
                 </table>
+                {{ end }}
+
+                {{ if .CTAURL }}
+                <p style="margin:22px 0 0; color:#777777; font-size:12px; line-height:1.65;">
+                  {{ .FallbackLabel }}<br />
+                  <a href="{{ .CTAURL }}" style="color:#111111; word-break:break-all;">{{ .CTAURL }}</a>
+                </p>
+                {{ end }}
+
+                {{ if .Note }}
+                <p style="margin:24px 0 0; padding-top:18px; border-top:1px solid #e8e8e8; color:#777777; font-size:12px; line-height:1.65;">{{ .Note }}</p>
+                {{ end }}
               </td>
             </tr>
-            {{ end }}
 
-            {{ if .Note }}
             <tr>
-              <td style="padding:16px 28px 0 28px; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-                <p style="margin:0; padding:12px 14px; background-color:#fcf6e3; border-left:3px solid #F7BE14; border-radius:0 6px 6px 0; font-size:13px; line-height:1.6; color:#5a4a1a;">{{ .Note }}</p>
-              </td>
-            </tr>
-            {{ end }}
-
-            <!-- Pied -->
-            <tr>
-              <td style="padding:28px 28px 28px 28px; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-                <hr style="border:0; border-top:1px solid #eceef0; margin:0 0 16px 0;" />
-                <p style="margin:0 0 6px 0; font-size:12px; line-height:1.6; color:#6b7280;">{{ .FooterLine }}</p>
-                <p style="margin:0; font-size:12px; line-height:1.6; color:#9ca3af;">&copy; {{ .Year }} {{ .BrandName }}</p>
+              <td class="email-footer" bgcolor="#111111" style="padding:28px 48px; background-color:#111111; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; text-align:center;">
+                <p style="margin:0 0 8px; color:#ffffff; font-size:12px; line-height:1.6;">{{ .FooterLine }}</p>
+                <p style="margin:0; color:#a5a5a5; font-size:11px; line-height:1.6;">&copy; {{ .Year }} {{ .BrandName }}</p>
               </td>
             </tr>
           </table>

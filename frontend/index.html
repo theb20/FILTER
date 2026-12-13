@@ -11,7 +11,9 @@
     <!-- ========================================
          SITE IDENTITY
          ======================================== -->
-    <title>Expertises Services Holding, Fournitures et Pièces Industrielles</title>
+    <title>
+      Expertises Services Holding, Fournitures et Pièces Industrielles
+    </title>
 
     <meta
       name="description"
@@ -36,32 +38,21 @@
       sizes="96x96"
     />
 
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="/img/logo/favicon.svg"
-    />
+    <link rel="icon" type="image/svg+xml" href="/img/logo/favicon.svg" />
 
-    <link
-      rel="shortcut icon"
-      href="/img/logo/favicon.ico"
-    />
+    <link rel="shortcut icon" href="/favicon.ico" />
 
-    <link
-      rel="apple-touch-icon"
-      sizes="180x180"
-      href="/img/logo/apple-touch-icon.png"
-    />
+    <!-- Adresse racine : celle que consultent Safari, le trousseau iCloud et l'app Mots de passe d'iOS -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
-    <link
-      rel="manifest"
-      href="/img/logo/site.webmanifest"
-    />
+    <link rel="manifest" href="/img/logo/site.webmanifest" />
 
-    <meta
-      name="apple-mobile-web-app-title"
-      content="Expertises Services Holding"
-    />
+    <meta name="apple-mobile-web-app-title" content="Expertises" />
+    <!-- Application installée (écran d'accueil) : plein écran ; barre d'état noire, le contenu commence en dessous -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="application-name" content="Expertises Services" />
 
     <!-- ========================================
          THEME & BRANDING
@@ -75,10 +66,7 @@
          ======================================== -->
     <meta property="og:type" content="website" />
 
-    <meta
-      property="og:site_name"
-      content="Expertises Services Holding"
-    />
+    <meta property="og:site_name" content="Expertises Services Holding" />
 
     <meta property="og:locale" content="fr_CI" />
 
@@ -100,10 +88,7 @@
     <!-- ========================================
          SOCIAL MEDIA - TWITTER CARD
          ======================================== -->
-    <meta
-      name="twitter:card"
-      content="summary_large_image"
-    />
+    <meta name="twitter:card" content="summary_large_image" />
 
     <meta
       name="twitter:title"
@@ -131,8 +116,20 @@
          ======================================== -->
     <!-- Polices auto-hébergées (la CSP interdit les polices externes) : on précharge
          les deux graisses présentes dès le premier écran. -->
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-latin-400-normal.woff2" crossorigin />
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-latin-700-normal.woff2" crossorigin />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/inter-latin-400-normal.woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/inter-latin-700-normal.woff2"
+      crossorigin
+    />
 
     <!-- Development Mode - Uncomment to prevent indexing -->
     <!-- <meta name="robots" content="noindex, nofollow" /> -->
@@ -144,188 +141,175 @@
       /* ========================================
          BASE
       ======================================== */
-      * {
-        box-sizing: border-box;
-      }
-
-      body {
-        margin: 0;
-        font-family: "Inter", "Roboto", system-ui, sans-serif;
-        background-color: #F4F7FA;
-        color: #0F1A2D;
-      }
-
-      /* ========================================
-         LOADING SCREEN
-      ======================================== */
-      /* Voile de marque : bleu nuit translucide posé sur un flou. Tant que
-      l'application n'est pas montée, le flou agit sur les halos ci-dessous ;
-      dès qu'elle peint derrière, c'est la page qui transparaît, floutée. */
       #loading-screen {
         position: fixed;
         inset: 0;
+        z-index: 9999;
         display: flex;
         align-items: center;
         justify-content: center;
         overflow: hidden;
-        background: #0000009d;
-        -webkit-backdrop-filter: blur(26px) saturate(135%);
-        backdrop-filter: blur(26px) saturate(135%);
-        z-index: 9999;
+        background: #ffffff4e;
+        backdrop-filter: blur(4px);
         opacity: 1;
-        transition: opacity 0.5s ease, -webkit-backdrop-filter 0.5s ease, backdrop-filter 0.5s ease;
+        visibility: visible;
+        transition:
+          opacity 0.5s ease,
+          visibility 0.5s ease;
       }
 
-      /* Halos flous repris du chevron : ils donnent sa profondeur au voile. */
-      #loading-screen::before,
-      #loading-screen::after {
-        content: "";
-        position: absolute;
-        border-radius: 50%;
-        filter: blur(90px);
-        pointer-events: none;
-      }
-
-      #loading-screen::before {
-        width: 460px;
-        height: 460px;
-        top: -140px;
-        left: -120px;
-        background: rgba(118, 182, 212, 0.38);
-        animation: drift 9s ease-in-out infinite alternate;
-      }
-
-      #loading-screen::after {
-        width: 380px;
-        height: 380px;
-        right: -110px;
-        bottom: -130px;
-        animation: drift 11s ease-in-out infinite alternate-reverse;
-      }
-
-      /* Sortie : le flou se dissipe en même temps que le voile. */
       #loading-screen.hidden {
         opacity: 0;
         visibility: hidden;
         pointer-events: none;
-        -webkit-backdrop-filter: blur(0);
-        backdrop-filter: blur(0);
       }
 
-      /* Panneau de verre dépoli autour du sigle. */
-      .loader {
+      .loader-wrapper {
         position: relative;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 18px;
-        padding: 34px 44px 30px;
-        border-radius: 26px;
-        -webkit-backdrop-filter: blur(6px);
-        backdrop-filter: blur(16px);
-        animation: fadeIn 1s ease forwards;
-      }
-
-      /* ========================================
-         ORBITAL LOADER
-      ======================================== */
-      .loader-orbit {
-        position: relative;
-        width: 120px;
-        height: 120px;
         display: flex;
         align-items: center;
         justify-content: center;
+        height: 120px;
+        width: min(420px, calc(100vw - 48px));
+
+        font-family: "Poppins", sans-serif;
+        font-size: 1.6em;
+        font-weight: 600;
+        user-select: none;
+        color: #fff;
       }
 
-      .loader-logo {
-        width: 92px;
-        height: 92px;
-        z-index: 2;
+      .loader {
         position: absolute;
-        filter: drop-shadow(0 0 22px rgba(118, 182, 212, 0.55));
-        animation: pulse 3s ease-in-out infinite;
+        top: 0;
+        left: 0;
+        height: 100%;
+        width: 100%;
+        z-index: 1;
+
+        background-color: transparent;
+        mask: repeating-linear-gradient(
+          90deg,
+          transparent 0,
+          transparent 6px,
+          black 7px,
+          black 8px
+        );
       }
 
-      .orbit-spinner {
+      .loader::after {
+        content: "";
         position: absolute;
+        top: 0;
+        left: 0;
         width: 100%;
         height: 100%;
-        border-radius: 50%;
-        animation: spin 1.2s linear infinite;
+
+        background-image:
+          radial-gradient(circle at 50% 50%, #ff0 0%, transparent 50%),
+          radial-gradient(circle at 45% 45%, #f00 0%, transparent 45%),
+          radial-gradient(circle at 55% 55%, #0ff 0%, transparent 45%),
+          radial-gradient(circle at 45% 55%, #0f0 0%, transparent 45%),
+          radial-gradient(circle at 55% 45%, #00f 0%, transparent 45%);
+        mask: radial-gradient(
+          circle at 50% 50%,
+          transparent 0%,
+          transparent 10%,
+          black 25%
+        );
+        animation:
+          transform-animation 2s infinite alternate,
+          opacity-animation 4s infinite;
+        animation-timing-function: cubic-bezier(0.6, 0.8, 0.5, 1);
       }
 
-      .loader-text {
-        color: #ffffff;
-        font-weight: 700;
-        font-size: 17px;
-        letter-spacing: 2px;
-        text-transform: uppercase;
-        margin: 0;
-      }
-
-      .loader-text span {
-        color: #76B6D4;
-        font-weight: 400;
-      }
-
-      /* ========================================
-         ANIMATIONS
-      ======================================== */
-      @keyframes spin {
-        to {
-          transform: rotate(360deg);
+      @keyframes transform-animation {
+        0% {
+          transform: translate(-55%);
+        }
+        100% {
+          transform: translate(55%);
         }
       }
 
-      @keyframes drift {
-        from {
-          transform: translate3d(0, 0, 0) scale(1);
+      @keyframes opacity-animation {
+        0%,
+        100% {
+          opacity: 0;
         }
+        15% {
+          opacity: 1;
+        }
+        65% {
+          opacity: 0;
+        }
+      }
 
-        to {
-          transform: translate3d(40px, 30px, 0) scale(1.15);
+      .loader-letter {
+        display: inline-block;
+        color: #0f1a2d;
+        opacity: 0;
+        animation: loader-letter-anim 4s infinite linear;
+        z-index: 2;
+      }
+
+      .loader-letter:nth-child(1) {
+        animation-delay: 0.1s;
+      }
+      .loader-letter:nth-child(2) {
+        animation-delay: 0.205s;
+      }
+      .loader-letter:nth-child(3) {
+        animation-delay: 0.31s;
+      }
+      .loader-letter:nth-child(4) {
+        animation-delay: 0.415s;
+      }
+      .loader-letter:nth-child(5) {
+        animation-delay: 0.521s;
+      }
+      .loader-letter:nth-child(6) {
+        animation-delay: 0.626s;
+      }
+      .loader-letter:nth-child(7) {
+        animation-delay: 0.731s;
+      }
+      .loader-letter:nth-child(8) {
+        animation-delay: 0.837s;
+      }
+      .loader-letter:nth-child(9) {
+        animation-delay: 0.942s;
+      }
+      .loader-letter:nth-child(10) {
+        animation-delay: 1.047s;
+      }
+
+      @keyframes loader-letter-anim {
+        0% {
+          opacity: 0;
+        }
+        5% {
+          opacity: 1;
+          text-shadow: 0 0 4px #fff;
+          transform: scale(1.1) translateY(-2px);
+        }
+        20% {
+          opacity: 0.2;
+        }
+        100% {
+          opacity: 0;
         }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        #loading-screen::before,
-        #loading-screen::after,
-        .loader,
-        .loader-logo,
-        .orbit-spinner {
+        #loading-screen,
+        #loading-screen * {
           animation: none !important;
-        }
-      }
-
-      @keyframes pulse {
-        0%, 100% {
-          transform: scale(1);
+          transition: none !important;
         }
 
-        50% {
-          transform: scale(1.05);
-        }
-      }
-
-      @keyframes fadeIn {
-        from {
-          opacity: 0;
-          transform: translateY(10px);
-        }
-
-        to {
+        #loading-screen .loader-letter {
           opacity: 1;
-          transform: translateY(0);
-        }
-      }
-
-      /* ========================================
-         PRINT
-      ======================================== */
-      @media print {
-        #loading-screen {
-          display: none !important;
         }
       }
     </style>
@@ -335,28 +319,26 @@
     <!-- ========================================
          LOADING SCREEN
          ======================================== -->
-    <div id="loading-screen">
-      <div class="loader">
-        <div class="loader-orbit">
-          <div class="orbit-spinner"></div>
-
-          <img
-            src="/img/logo/lt.png"
-            alt="Logo Expertises Services"
-            class="loader-logo"
-          />
-        </div>
-
-        <p class="loader-text">Expertises <span>Services</span></p>
+    <div id="loading-screen" role="status" aria-label="Chargement de la page">
+      <div class="loader-wrapper" aria-hidden="true">
+        <span class="loader-letter">C</span>
+        <span class="loader-letter">h</span>
+        <span class="loader-letter">a</span>
+        <span class="loader-letter">r</span>
+        <span class="loader-letter">g</span>
+        <span class="loader-letter">e</span>
+        <span class="loader-letter">m</span>
+        <span class="loader-letter">e</span>
+        <span class="loader-letter">n</span>
+        <span class="loader-letter">t</span>
+        <div class="loader"></div>
       </div>
     </div>
 
     <!-- ========================================
          ACCESSIBILITY: Skip Navigation
          ======================================== -->
-    <a href="#root" class="sr-only">
-      Aller au contenu principal
-    </a>
+    <a href="#root" class="sr-only"> Aller au contenu principal </a>
 
     <!-- ========================================
          MAIN APPLICATION CONTAINER
@@ -368,10 +350,7 @@
          ======================================== -->
 
     <!-- Main Application Script -->
-    <script
-      type="module"
-      src="/src/main.jsx"
-    ></script>
+    <script type="module" src="/src/main.jsx"></script>
 
     <!-- Loading Screen Controller
          Fichier externe : compatible CSP sans unsafe-inline -->
@@ -384,10 +363,9 @@
       <div class="no-js-warning">
         <strong>⚠️ JavaScript est désactivé</strong>
 
-        Expertises Services Holding nécessite JavaScript
-        pour fonctionner correctement.
-
-        Veuillez l'activer dans les paramètres de votre navigateur.
+        Expertises Services Holding nécessite JavaScript pour fonctionner
+        correctement. Veuillez l'activer dans les paramètres de votre
+        navigateur.
       </div>
     </noscript>
   </body>

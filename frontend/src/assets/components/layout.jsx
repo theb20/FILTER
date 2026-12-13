@@ -4,7 +4,6 @@ import TopBar from "./TopBar.jsx";
 import Header from "./header.jsx";
 import CategoryBar from "./CategoryBar.jsx";
 import GeoBanner from "./GeoBanner.jsx";
-import Newsletter from "./Newsletter.jsx";
 import Footer from "./Footer.jsx";
 import Cookie from "./Cookie.jsx";
 import MotionProvider from "../animation/MotionProvider.jsx";
@@ -38,8 +37,8 @@ export default function Layout() {
           {/* En-tête en trois étages : bande utilitaire (défile), puis bandeau de marque et
               bande bleue (recherche, catégories, raccourcis) qui restent collés en haut. 
           {!isAccount && <TopBar />}*/}
-          <div className="sticky top-0 z-[1000]">
-            <Header />
+          <div className="relative z-[1000]">
+            <Header showCategoryNav={pathname !== "/privacy"} />
            {/* {!isAccount && <CategoryBar />}*/}
           </div>
           {/* {!isAccount && <GeoBanner />}*/}
@@ -54,7 +53,6 @@ export default function Layout() {
       {showHeader && !isAccount && (
         <>
           
-          <Newsletter />
           <Footer />
         </>
       )}

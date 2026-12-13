@@ -19,7 +19,7 @@ import {
   firstIncompleteStep,
   prefillAddress,
 } from "../lib/checkout.js";
-import { fetchPaymentMethods, newIdempotencyKey, placeOrder, startPayment } from "../lib/orders.js";
+import { fetchPaymentMethods, newIdempotencyKey, placeOrder, rememberPayment, startPayment, syncServerCart } from "../lib/orders.js";
 import { usePrivatePage } from "../lib/seo.js";
 
 import { useAddressStore } from "../store/addressStore.js";
@@ -89,7 +89,8 @@ export default function Checkout() {
   const count = itemCount(lines);
 
   const loading = !hydrated || !ready;
-  const blocked = lines.some((line) => line.status === "out") || lines.some((line) => line.onQuote);
+  const outOfStock = lines.some((line) => line.status === "out");
+  const blocked = outOfStock || lines.some((line) => line.onQuote);
   const empty = !loading && lines.length === 0;
 
   // Préremplit l'adresse depuis le compte et complète les champs vides avec le lieu choisi dans l'en-tête.
@@ -219,6 +220,15 @@ export default function Checkout() {
     setSubmitting(true);
     setFailure(null);
 
+    // Le panier serveur reprend d'abord celui de ce navigateur (lignes, zone, code promo) : c'est lui que la
+    // commande consomme, avec les prix et le stock relus côté serveur.
+    const synced = await syncServerCart({ items, zone: zone?.id ?? "", promoCode });
+    if (!synced.ok) {
+      setSubmitting(false);
+      setFailure(synced);
+      return;
+    }
+
     const order = await placeOrder(
       buildOrderRequest({ shipping, billing, sameBilling, methodCode, customerReference, note }),
       idempotencyKey,
@@ -241,6 +251,7 @@ export default function Checkout() {
       newIdempotencyKey(),
     );
     setSubmitting(false);
+    if (payment.ok) rememberPayment(order.order.id, payment.intent.id);
 
     // Commande enregistrée : on y va dans tous les cas, le paiement s'y reprend si son initiation a échoué.
     if (payment.ok && payment.intent.action?.type === "redirect" && payment.intent.action.url) {
@@ -265,7 +276,7 @@ export default function Checkout() {
       <main className="mx-auto mt-2.5 w-full max-w-[720px] px-2.5 pb-8">
         <div className={`${card} text-center`}>
           <AlertTriangle size={28} className="mx-auto text-gray-400" aria-hidden="true" />
-          <h1 className="mt-3 text-[20px] font-semibold text-night">{t(empty ? "cart.empty" : "checkout.blocked")}</h1>
+          <h1 className="mt-3 text-[20px] font-semibold text-night">{t(empty ? "cart.empty" : outOfStock ? "checkout.outOfStockBlocked" : "checkout.blocked")}</h1>
           <Link to="/basket" className={`${primary} mt-5 inline-flex`}>{t("checkout.backToCart")}</Link>
         </div>
       </main>
@@ -420,13 +431,16 @@ export default function Checkout() {
 
                 {failure && (
                   <div role="alert" className="rounded-[8px] border border-red-200 bg-red-50 p-3.5 text-[13px] text-red-800">
-                    <p className="font-medium">{t(`checkout.err.${failure.error}`)}</p>
+                    <p className="font-medium">{t(failure.fields?.some((f) => f.message) ? "checkout.err.fixCart" : `checkout.err.${failure.error}`)}</p>
                     {failure.fields?.length > 0 && (
                       <ul className="mt-1.5 list-inside list-disc">
                         {failure.fields.map((f, i) => (
-                          <li key={`${f.code}-${f.field ?? i}`}>{f.field ? `${f.field} — ${f.code}` : f.code}</li>
+                          <li key={`${f.code}-${f.field ?? i}`}>{f.message || (f.field ? `${f.field} — ${f.code}` : f.code)}</li>
                         ))}
                       </ul>
+                    )}
+                    {failure.fields?.length > 0 && (
+                      <Link to="/basket" className="mt-2.5 inline-block font-medium text-red-900 underline">{t("checkout.backToCart")}</Link>
                     )}
                   </div>
                 )}

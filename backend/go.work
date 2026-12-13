@@ -8,5 +8,6 @@ use (
 	./services/gateway
 	./services/identity
 	./services/notification
+	./services/orders
 	./services/sourcing
 )

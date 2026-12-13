@@ -13,6 +13,7 @@ const (
 	keyClaims
 	keyRefreshCookie
 	keyBearer
+	keyGuest
 )
 
 // reqInfo est propagé aux handlers (l'API ogen ne leur donne pas *http.Request).
@@ -54,5 +55,13 @@ func withBearer(ctx context.Context, v string) context.Context {
 }
 func bearerFrom(ctx context.Context) string {
 	v, _ := ctx.Value(keyBearer).(string)
+	return v
+}
+
+func withGuestToken(ctx context.Context, v string) context.Context {
+	return context.WithValue(ctx, keyGuest, v)
+}
+func guestTokenFrom(ctx context.Context) string {
+	v, _ := ctx.Value(keyGuest).(string)
 	return v
 }

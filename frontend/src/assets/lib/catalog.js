@@ -7,7 +7,8 @@ import { request, getApiLang } from "./api.js";
 /**
  * @typedef {{
  *   id: string, name: string, reference: string, brand: string, category: string, categoryName: string, categoryPath: string[],
- *   price: number, onQuote: boolean, image: string | null, availability: string, inStock: boolean, leadTimeDays: number | null,
+ *   price: number, onQuote: boolean, image: string | null, availability: string, availabilityQuantity: number | null,
+ *   inStock: boolean, leadTimeDays: number | null,
  * }} CatalogProduct
  */
 
@@ -27,6 +28,7 @@ export function adaptSummary(s) {
     onQuote: mode === "on_quote",
     image: s.image?.url ?? null,
     availability: s.availability?.status ?? "on_request",
+    availabilityQuantity: s.availability?.quantity ?? null,
     inStock: s.availability?.status === "in_stock" || s.availability?.status === "low_stock",
     leadTimeDays: s.availability?.leadTimeDays ?? null,
   };
@@ -84,6 +86,8 @@ async function getAll(path) {
 export const fetchProducts = () => cached("products", async () => (await getAll("/products")).map(adaptSummary));
 /** Identifiants des produits d'un secteur (filtre côté API : ?sectorId=). @param {string} sectorId @returns {Promise<Set<string>>} */
 export const fetchProductIdsBySector = (sectorId) => cached(`sector-products:${sectorId}`, async () => new Set((await getAll(`/products?sectorId=${encodeURIComponent(sectorId)}`)).map((p) => p.id)));
+/** Meilleures ventes : produits les plus demandés en devis, du premier au dernier (calcul côté API). */
+export const fetchBestSellers = () => cached("best-sellers", async () => (await getJson("/best-sellers")).map(adaptSummary));
 /** @param {string} idOrSku */
 export const fetchProduct = (idOrSku) => cached(`product:${idOrSku}`, async () => adaptProduct(await getJson(`/products/${encodeURIComponent(idOrSku)}`)));
 /** @param {string} id @returns {Promise<CatalogProduct[]>} */

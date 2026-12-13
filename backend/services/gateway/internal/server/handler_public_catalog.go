@@ -9,6 +9,7 @@ import (
 	"github.com/theb20/FILTER/backend/pkg/apperr"
 	pb "github.com/theb20/FILTER/backend/pkg/gen/catalogadmin/v1"
 	commonv1 "github.com/theb20/FILTER/backend/pkg/gen/common/v1"
+	fulfillmentv1 "github.com/theb20/FILTER/backend/pkg/gen/fulfillment/v1"
 	"github.com/theb20/FILTER/backend/services/gateway/internal/api"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -146,7 +147,7 @@ func publicPrice(p *pb.Product) api.PriceInfo {
 	return api.PriceInfo{Mode: api.NewOptPriceInfoMode(api.PriceInfoMode(p.GetPriceMode())), UnitPrice: moneyXOF(amt, p.GetCurrency()), TaxIncluded: false, Source: api.PriceInfoSourceFixed, FxRateId: api.NilUUID{Null: true}, VolumeTiers: []api.VolumeTier{}}
 }
 
-// publicAvailability : tant que le stock n'existe pas, « disponibilité sur demande » (jamais « rupture »).
+// publicAvailability fournit le repli si le service de stock n'est pas configuré.
 func publicAvailability(p *pb.Product) api.Availability {
 	a := api.Availability{ShipsWithinDays: api.DayRange{}}
 	a.Quantity.SetToNull()
@@ -161,6 +162,69 @@ func publicAvailability(p *pb.Product) api.Availability {
 	}
 	a.Status = api.AvailabilityStatusOnRequest
 	return a
+}
+
+func (h *handler) publicAvailabilities(ctx context.Context, products []*pb.Product) (map[string]api.Availability, error) {
+	out := make(map[string]api.Availability, len(products))
+	requestItems := make([]*fulfillmentv1.AvailabilityRequestItem, 0, len(products))
+	requested := make(map[string]bool, len(products))
+	for _, product := range products {
+		id := product.GetId()
+		out[id] = publicAvailability(product)
+		if product.GetPriceMode() == "on_quote" {
+			continue
+		}
+		requested[id] = true
+		requestItems = append(requestItems, &fulfillmentv1.AvailabilityRequestItem{
+			ProductId: id, MadeToOrder: product.GetFulfillmentMode() == "made_to_order", LeadTimeDays: product.LeadTimeDays,
+		})
+	}
+	if h.ful == nil || len(requestItems) == 0 {
+		return out, nil
+	}
+	response, err := h.ful.GetAvailability(ctx, &fulfillmentv1.GetAvailabilityRequest{Items: requestItems})
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]bool, len(requestItems))
+	for _, item := range response.GetItems() {
+		id := item.GetProductId()
+		if !requested[id] || seen[id] {
+			return nil, status.Error(codes.Internal, "availability response does not match request")
+		}
+		var statusValue api.AvailabilityStatus
+		switch item.GetStatus() {
+		case fulfillmentv1.AvailabilityStatus_AVAILABILITY_STATUS_IN_STOCK:
+			statusValue = api.AvailabilityStatusInStock
+		case fulfillmentv1.AvailabilityStatus_AVAILABILITY_STATUS_LOW_STOCK:
+			statusValue = api.AvailabilityStatusLowStock
+		case fulfillmentv1.AvailabilityStatus_AVAILABILITY_STATUS_OUT_OF_STOCK:
+			statusValue = api.AvailabilityStatusOutOfStock
+		case fulfillmentv1.AvailabilityStatus_AVAILABILITY_STATUS_MADE_TO_ORDER:
+			statusValue = api.AvailabilityStatusMadeToOrder
+		default:
+			return nil, status.Error(codes.Internal, "availability response contains an unsupported status")
+		}
+		ships := item.GetShipsWithinDays()
+		availability := api.Availability{Status: statusValue, ShipsWithinDays: api.DayRange{}}
+		if ships != nil {
+			availability.ShipsWithinDays = api.DayRange{Min: ships.GetMin(), Max: ships.GetMax()}
+		}
+		availability.Quantity.SetToNull()
+		if item.Quantity != nil {
+			availability.Quantity = api.NewOptNilInt64(item.GetQuantity())
+		}
+		availability.LeadTimeDays.SetToNull()
+		if item.LeadTimeDays != nil {
+			availability.LeadTimeDays = api.NewOptNilInt32(item.GetLeadTimeDays())
+		}
+		out[id] = availability
+		seen[id] = true
+	}
+	if len(seen) != len(requested) {
+		return nil, status.Error(codes.Internal, "availability response is incomplete")
+	}
+	return out, nil
 }
 
 func (h *handler) brandIndex(ctx context.Context, c pb.CatalogAdminServiceClient) (map[string]*pb.Brand, error) {
@@ -200,6 +264,14 @@ func (h *handler) summary(p *pb.Product, cats map[string]*pb.Category, brands ma
 			}
 			out.Image = api.NewOptNilImageRef(img)
 		}
+	}
+	return out
+}
+
+func (h *handler) summaryWithAvailability(p *pb.Product, cats map[string]*pb.Category, brands map[string]*pb.Brand, locale string, availability map[string]api.Availability) api.ProductSummary {
+	out := h.summary(p, cats, brands, locale)
+	if value, ok := availability[p.GetId()]; ok {
+		out.Availability = value
 	}
 	return out
 }
@@ -448,9 +520,13 @@ func (h *handler) ListProducts(ctx context.Context, p api.ListProductsParams) (a
 	if err != nil {
 		return nil, err
 	}
+	availability, err := h.publicAvailabilities(ctx, res.GetItems())
+	if err != nil {
+		return nil, err
+	}
 	out := &api.ProductPage{Items: make([]api.ProductSummary, 0, len(res.GetItems())), Page: toPageInfo(res.GetPage())}
 	for _, x := range res.GetItems() {
-		out.Items = append(out.Items, h.summary(x, cats, brands, locale))
+		out.Items = append(out.Items, h.summaryWithAvailability(x, cats, brands, locale, availability))
 	}
 	return out, nil
 }
@@ -504,7 +580,11 @@ func (h *handler) GetProduct(ctx context.Context, p api.GetProductParams) (api.G
 	if err != nil {
 		return nil, err
 	}
-	sum := h.summary(x, cats, brands, locale)
+	availability, err := h.publicAvailabilities(ctx, []*pb.Product{x})
+	if err != nil {
+		return nil, err
+	}
+	sum := h.summaryWithAvailability(x, cats, brands, locale, availability)
 	name, fb := pickText(x.GetName(), locale)
 	out := &api.Product{ID: sum.ID, Sku: sum.Sku, Name: name, Brand: sum.Brand, Category: sum.Category, Status: api.ProductStatusActive, Price: sum.Price, Availability: sum.Availability,
 		Attributes: []api.AttributeValue{}, Media: []api.ProductMedia{}, Sectors: []api.Sector{}, CrossReferences: []api.CrossReference{}, Compatibilities: []api.Compatibility{},
@@ -633,12 +713,20 @@ func (h *handler) ListRelatedProducts(ctx context.Context, p api.ListRelatedProd
 	if err != nil {
 		return nil, err
 	}
-	out := api.ListRelatedProductsOKApplicationJSON{}
+	selected := make([]*pb.Product, 0, limit)
 	for _, r := range res.GetItems() {
-		if r.GetId() == x.GetId() || len(out) >= limit {
+		if r.GetId() == x.GetId() || len(selected) >= limit {
 			continue
 		}
-		out = append(out, h.summary(r, cats, brands, locale))
+		selected = append(selected, r)
+	}
+	availability, err := h.publicAvailabilities(ctx, selected)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ListRelatedProductsOKApplicationJSON, 0, len(selected))
+	for _, r := range selected {
+		out = append(out, h.summaryWithAvailability(r, cats, brands, locale, availability))
 	}
 	return &out, nil
 }

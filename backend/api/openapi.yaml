@@ -63,13 +63,13 @@ tags:
   x-status: draft
 - name: Panier
   description: Panier serveur (invité ou connecté).
-  x-status: draft
+  x-status: validated
 - name: Commandes
   description: Commandes du client.
-  x-status: draft
+  x-status: validated
 - name: Paiement
   description: Moyens et intentions de paiement (prestataire abstrait).
-  x-status: draft
+  x-status: validated
 - name: Devis
   description: Demandes de devis et devis.
   x-status: draft
@@ -99,6 +99,12 @@ tags:
   x-status: draft
 - name: Admin · Ventes
   x-status: draft
+- name: Admin · Commandes
+  description: 'Commandes directes, paiements des commandes et leurs réglages (phase 1 de la commande en ligne, docs/PROPOSITION-COMMANDE.md). Services : orders, finance.'
+  x-status: validated
+- name: Admin · Stock
+  description: 'Stock (entrepôt unique), mouvements et durées de réservation (phase 1). Service : orders.'
+  x-status: validated
 - name: Admin · Clients (identité)
   description: 'Clients, entreprises (validation manuelle), demandes RGPD. Service : identity.'
   x-status: validated
@@ -2964,6 +2970,44 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
       x-provider-specific: true
+  /me/quote-requests/{id}/decision:
+    post:
+      operationId: decideMyQuote
+      tags:
+      - Paiement des devis
+      summary: Répondre à un devis reçu
+      description: 'Réponse du client à un devis ENVOYÉ. `accept` : le devis est accepté, le paiement devient possible. `decline`
+        : refus, `note` obligatoire (motif), la demande est clôturée. `negotiate` : `note` obligatoire (ce que le client souhaite
+        revoir), la demande repasse « en cours » pour une nouvelle version. `renew` : seulement si la validité du devis est dépassée,
+        la demande repasse « en cours » pour être reconduite. 422 si le devis n''est pas dans un état qui permet ce choix.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - customerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteDecisionInput'
+      responses:
+        '204':
+          description: Réponse enregistrée
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /me/quote-requests/{id}/payments:
     post:
       operationId: startMyQuotePayment
@@ -5220,7 +5264,7 @@ paths:
     get:
       operationId: adminFulfillmentSettingsGet
       tags:
-      - Admin · Stock et livraison
+      - Admin · Stock
       summary: Réglages du service fulfillment
       security:
       - staffAuth: []
@@ -5239,7 +5283,7 @@ paths:
     put:
       operationId: adminFulfillmentSettingsPut
       tags:
-      - Admin · Stock et livraison
+      - Admin · Stock
       summary: Modifier les réglages du service fulfillment
       description: Réglages possédés par ce service. Diffusés aux autres par l'événement `settings.changed`.
       security:
@@ -8419,7 +8463,7 @@ paths:
     get:
       operationId: adminOrderSettingsGet
       tags:
-      - Admin · Ventes
+      - Admin · Commandes
       summary: Réglages du service order
       security:
       - staffAuth: []
@@ -8438,7 +8482,7 @@ paths:
     put:
       operationId: adminOrderSettingsPut
       tags:
-      - Admin · Ventes
+      - Admin · Commandes
       summary: Modifier les réglages du service order
       description: Réglages possédés par ce service. Diffusés aux autres par l'événement `settings.changed`.
       security:
@@ -8471,7 +8515,7 @@ paths:
     get:
       operationId: adminOrdersList
       tags:
-      - Admin · Ventes
+      - Admin · Commandes
       summary: Commandes
       parameters:
       - $ref: '#/components/parameters/Query'
@@ -8535,7 +8579,7 @@ paths:
     get:
       operationId: adminOrdersGet
       tags:
-      - Admin · Ventes
+      - Admin · Commandes
       summary: Détail d'une commande
       parameters:
       - name: id
@@ -8564,7 +8608,7 @@ paths:
     post:
       operationId: adminOrdersAddNote
       tags:
-      - Admin · Ventes
+      - Admin · Commandes
       summary: Ajouter une note interne
       parameters:
       - name: id
@@ -8675,7 +8719,7 @@ paths:
     post:
       operationId: adminOrdersTransition
       tags:
-      - Admin · Ventes
+      - Admin · Commandes
       summary: Changer le statut logistique
       description: 'Transitions : `placed→preparing` (condition de libération du moyen de paiement), `placed→cancelled`, `preparing→shipped`,
         `preparing→cancelled`, `shipped→delivered`, `shipped→cancelled` (motif obligatoire). Aucune sortie de `delivered`/`cancelled`. Toute combinaison
@@ -8912,7 +8956,7 @@ paths:
     get:
       operationId: adminPaymentSettingsGet
       tags:
-      - Admin · Ventes
+      - Admin · Commandes
       summary: Réglages du service payment
       security:
       - staffAuth: []
@@ -8931,7 +8975,7 @@ paths:
     put:
       operationId: adminPaymentSettingsPut
       tags:
-      - Admin · Ventes
+      - Admin · Commandes
       summary: Modifier les réglages du service payment
       description: Réglages possédés par ce service. Diffusés aux autres par l'événement `settings.changed`.
       security:
@@ -8964,7 +9008,7 @@ paths:
     get:
       operationId: adminPaymentsList
       tags:
-      - Admin · Ventes
+      - Admin · Commandes
       summary: Paiements
       parameters:
       - $ref: '#/components/parameters/Query'
@@ -9004,7 +9048,7 @@ paths:
     get:
       operationId: adminPaymentsGet
       tags:
-      - Admin · Ventes
+      - Admin · Commandes
       summary: Détail d'un paiement
       parameters:
       - name: id
@@ -9033,7 +9077,7 @@ paths:
     post:
       operationId: adminPaymentsMarkPaid
       tags:
-      - Admin · Ventes
+      - Admin · Commandes
       summary: 'Rapprochement manuel : marquer comme payé'
       description: Pour `bank_transfer` (si le prestataire ne notifie pas), `cash_on_delivery` (caisse du livreur) et `deferred_invoice` (règlement
         de la facture). Réservé à la comptabilité et au super-admin ; audité.
@@ -11727,7 +11771,7 @@ paths:
     get:
       operationId: adminStockList
       tags:
-      - Admin · Stock et livraison
+      - Admin · Stock
       summary: Niveaux de stock
       parameters:
       - $ref: '#/components/parameters/Query'
@@ -11773,7 +11817,7 @@ paths:
     post:
       operationId: adminStockAdjust
       tags:
-      - Admin · Stock et livraison
+      - Admin · Stock
       summary: Ajuster le stock
       security:
       - staffAuth: []
@@ -11861,7 +11905,7 @@ paths:
     get:
       operationId: adminStockMovements
       tags:
-      - Admin · Stock et livraison
+      - Admin · Stock
       summary: Mouvements de stock
       parameters:
       - $ref: '#/components/parameters/Cursor'
@@ -14249,6 +14293,156 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
       x-required-permission: content:write
+  /admin/week-selections:
+    get:
+      operationId: adminWeekSelectionList
+      tags:
+      - Admin · Contenu du site
+      summary: 'Lister : Sélections de la semaine'
+      parameters:
+      - $ref: '#/components/parameters/Query'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsWeekSelectionPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-permission: content:read
+    post:
+      operationId: adminWeekSelectionCreate
+      tags:
+      - Admin · Contenu du site
+      summary: 'Créer : Sélection de la semaine'
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsWeekSelectionInput'
+      responses:
+        '201':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsWeekSelection'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: content:write
+  /admin/week-selections/{id}:
+    get:
+      operationId: adminWeekSelectionGet
+      tags:
+      - Admin · Contenu du site
+      summary: 'Lire : Sélection de la semaine'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsWeekSelection'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-permission: content:read
+    put:
+      operationId: adminWeekSelectionUpdate
+      tags:
+      - Admin · Contenu du site
+      summary: 'Modifier : Sélection de la semaine'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CmsWeekSelectionInput'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmsWeekSelection'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-permission: content:write
+    delete:
+      operationId: adminWeekSelectionDelete
+      tags:
+      - Admin · Contenu du site
+      summary: 'Supprimer : Sélection de la semaine'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - staffAuth: []
+      responses:
+        '204':
+          description: Succès
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      x-required-permission: content:write
   /admin/offers:
     get:
       operationId: adminOfferList
@@ -16280,7 +16474,7 @@ paths:
       operationId: adminUploadImage
       tags:
       - Admin · Contenu du site
-      summary: 'Téléverser une image (PNG, JPEG ou WebP, 5 Mo)'
+      summary: 'Téléverser une image ou une vidéo (PNG, JPEG, WebP, MP4 ou WebM)'
       security:
       - staffAuth: []
       requestBody:
@@ -16310,14 +16504,14 @@ paths:
       operationId: getUploadedImage
       tags:
       - Vitrine · Contenu
-      summary: Image téléversée (devis, logo, cachet)
+      summary: Média téléversé (image ou vidéo)
       parameters:
       - name: name
         in: path
         required: true
         schema:
           type: string
-          pattern: ^[a-f0-9]{32}\.(png|jpg|webp)$
+          pattern: ^[a-f0-9]{32}\.(png|jpg|webp|mp4|webm)$
       security: []
       responses:
         '200':
@@ -16336,6 +16530,14 @@ paths:
                 type: string
                 format: binary
             image/webp:
+              schema:
+                type: string
+                format: binary
+            video/mp4:
+              schema:
+                type: string
+                format: binary
+            video/webm:
               schema:
                 type: string
                 format: binary
@@ -16399,6 +16601,24 @@ paths:
                   $ref: '#/components/schemas/PublicHomePartner'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /week-selections:
+    get:
+      operationId: listWeekSelections
+      tags:
+      - Vitrine · Contenu
+      summary: Sélections de la semaine (accueil)
+      security: []
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicWeekSelection'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /offers:
     get:
       operationId: listOffers
@@ -16416,6 +16636,28 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/PublicOffer'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /best-sellers:
+    get:
+      operationId: listBestSellers
+      tags:
+      - Vitrine · Catalogue
+      summary: Meilleures ventes
+      description: "Produits publiés les plus demandés, du plus au moins demandé : nombre de demandes de devis qui contiennent le produit (à égalité, quantité totale demandée). Au plus 24 ; liste vide tant qu'aucun devis ne porte sur un produit du catalogue. Les compteurs ne sont pas exposés."
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 24
+                items:
+                  $ref: '#/components/schemas/ProductSummary'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /review-ratings:
@@ -16892,9 +17134,49 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    QuoteDecisionInput:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - accept
+          - decline
+          - negotiate
+          - renew
+        note:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+      required:
+      - decision
+      additionalProperties: false
+    MyQuoteDecision:
+      type: object
+      description: Dernière réponse du client au devis.
+      properties:
+        kind:
+          type: string
+          enum:
+          - accepted
+          - declined
+          - negotiation
+          - renewal
+        note:
+          type: string
+        at:
+          type: string
+          format: date-time
+      required:
+      - kind
+      - at
+      additionalProperties: false
     MyQuoteRequest:
       type: object
       properties:
+        decision:
+          $ref: '#/components/schemas/MyQuoteDecision'
         id:
           type: string
           format: uuid
@@ -17541,6 +17823,18 @@ components:
         note:
           type: string
           maxLength: 20000
+        decision:
+          type: string
+          enum:
+          - accepted
+          - declined
+          - negotiation
+          - renewal
+        decisionNote:
+          type: string
+          maxLength: 2000
+        decisionAt:
+          type: string
       required:
       - id
       - createdAt
@@ -17961,6 +18255,40 @@ components:
       - name
       - logoUrl
       additionalProperties: false
+    CmsWeekSelection:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        title:
+          type: string
+          maxLength: 255
+        imageUrl:
+          type: string
+          maxLength: 255
+        link:
+          type: string
+          maxLength: 255
+        sortOrder:
+          type: integer
+          format: int64
+          minimum: 0
+        published:
+          type: boolean
+      required:
+      - id
+      - createdAt
+      - updatedAt
+      - title
+      - imageUrl
+      additionalProperties: false
     CmsHomePartnerInput:
       type: object
       properties:
@@ -17983,6 +18311,28 @@ components:
       - name
       - logoUrl
       additionalProperties: false
+    CmsWeekSelectionInput:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 255
+        imageUrl:
+          type: string
+          maxLength: 255
+        link:
+          type: string
+          maxLength: 255
+        sortOrder:
+          type: integer
+          format: int64
+          minimum: 0
+        published:
+          type: boolean
+      required:
+      - title
+      - imageUrl
+      additionalProperties: false
     CmsHomePartnerPage:
       type: object
       properties:
@@ -17990,6 +18340,19 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CmsHomePartner'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+      required:
+      - items
+      - page
+      additionalProperties: false
+    CmsWeekSelectionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CmsWeekSelection'
         page:
           $ref: '#/components/schemas/PageInfo'
       required:
@@ -18098,8 +18461,8 @@ components:
           maxLength: 200
         dataBase64:
           type: string
-          maxLength: 7500000
-          description: Contenu de l'image en base64 (5 Mo au maximum avant encodage). Le format est vérifié sur le contenu.
+          maxLength: 36000000
+          description: Contenu du média en base64 (images de 5 Mo, vidéos de 25 Mo au maximum avant encodage). Le format est vérifié sur le contenu.
       required:
       - filename
       - dataBase64
@@ -19048,6 +19411,12 @@ components:
           maxLength: 255
         verified:
           type: boolean
+        media:
+          type: array
+          maxItems: 30
+          items:
+            type: string
+            maxLength: 2000
         status:
           type: string
           enum:
@@ -19089,6 +19458,12 @@ components:
           maxLength: 255
         verified:
           type: boolean
+        media:
+          type: array
+          maxItems: 30
+          items:
+            type: string
+            maxLength: 2000
         status:
           type: string
           enum:
@@ -19483,6 +19858,23 @@ components:
       - name
       - logoUrl
       additionalProperties: false
+    PublicWeekSelection:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        imageUrl:
+          type: string
+        link:
+          type: string
+      required:
+      - id
+      - title
+      - imageUrl
+      additionalProperties: false
     PublicOffer:
       type: object
       properties:
@@ -19715,6 +20107,10 @@ components:
           type: string
         verified:
           type: boolean
+        media:
+          type: array
+          items:
+            type: string
         date:
           type: string
           format: date-time
@@ -23137,6 +23533,22 @@ components:
       properties:
         guide:
           $ref: '#/components/schemas/GuidePreferences'
+        shop:
+          $ref: '#/components/schemas/ShopPreferences'
+    ShopPreferences:
+      type: object
+      description: "Boutique : catégories préférées du client (slugs du catalogue), qui personnalisent l'accueil. Absente d'un enregistrement, la valeur déjà enregistrée est conservée."
+      properties:
+        categories:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items:
+            type: string
+            pattern: '^[a-z0-9-]{1,80}$'
+      required:
+      - categories
+      additionalProperties: false
     GuidePreferences:
       type: object
       description: Guide visuel (visites guidées). `seen` liste les identifiants des visites déjà faites (au plus 200).
@@ -27340,7 +27752,7 @@ components:
       - failed
       - voided
       description: 'Statut de paiement de la commande : `pending` (rien d''encaissé), `paid`, `partially_refunded`, `refunded`, `failed` (tentative
-        échouée ou expirée, nouvel essai possible), `voided` (annulé sans encaissement). `authorized` n''existe pas encore : à ajouter si GeniusPay
+        échouée ou expirée, nouvel essai possible), `voided` (annulé sans encaissement). `authorized` n''existe pas encore : à ajouter si CinetPay
         confirme l''autorisation puis capture. « En retard » n''est pas un statut : il se calcule (`pending` et `dueAt` dépassé).'
     CancellationReason:
       type: string

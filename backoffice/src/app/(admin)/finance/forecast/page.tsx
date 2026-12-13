@@ -38,7 +38,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               </tr>
             ))}
           </Table>
-          <Card title="Hypothèses et limites" description="Ce que cette prévision contient, et ce qu’elle ne contient pas.">
+          <Card guide="forecast-limits" title="Hypothèses et limites" description="Ce que cette prévision contient, et ce qu’elle ne contient pas.">
             <ul className="list-disc space-y-1.5 pl-5 text-sm text-slate">
               {f.assumptions.map((a) => <li key={a}>{a}</li>)}
               {f.excludedDrafts > 0 && <li>{f.excludedDrafts} opération(s) non comptabilisée(s) (brouillons) exclue(s), pour {fmtMoney(f.excludedDraftsAmount, cur, { sign: true })} net : <Link href="/finance/operations?status=draft" className="text-link hover:underline">les voir</Link>.</li>}

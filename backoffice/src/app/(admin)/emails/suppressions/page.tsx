@@ -24,6 +24,7 @@ export default async function SuppressionsPage({ searchParams }: { searchParams:
       {ok === "unblocked" && <Notice kind="ok">Adresse débloquée : elle peut de nouveau recevoir nos e-mails.</Notice>}
       {ok === "absent" && <Notice kind="ok">Cette adresse n'était pas bloquée ; rien n'a changé.</Notice>}
       <Card
+        guide="suppression-info"
         title="Pourquoi une adresse se bloque"
         description="Le fournisseur d'envoi nous signale les rebonds et les plaintes. Un rebond PERMANENT (la boîte n'existe pas) et une plainte pour pourriel bloquent l'adresse ; un rebond passager, comme une boîte pleine, ne bloque rien. Continuer d'écrire à des adresses mortes abîme la réputation du domaine, donc la distribution des e-mails de tous les autres clients."
       >

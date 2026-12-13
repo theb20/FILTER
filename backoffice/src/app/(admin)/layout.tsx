@@ -23,6 +23,8 @@ const GROUPS: { title: string; items: { href: string; label: string; icon: strin
       { href: "/content/shipping-zones", label: "Zones de livraison", icon: "shipping", perm: "shipping:read" },
       { href: "/content/promo-codes", label: "Codes promotionnels", icon: "promo", perm: "pricing:read" },
       { href: "/content/settings/commerce", label: "Règles commerciales", icon: "settings", perm: "pricing:read" },
+      { href: "/orders", label: "Commandes", icon: "quotes", perm: "orders:read" },
+      { href: "/stock", label: "Stock", icon: "stock", perm: "inventory:read" },
       { href: "/quotes", label: "Devis", icon: "quotes", perm: "quotes:read" },
       { href: "/content/reviews", label: "Avis clients", icon: "reviews", perm: "reviews:read" },
     ],
@@ -36,6 +38,7 @@ const GROUPS: { title: string; items: { href: string; label: string; icon: strin
       { href: "/content/hero-cards", label: "Bannières, raccourcis et boutons", icon: "faq", perm: "content:read" },
       { href: "/content/home-partners", label: "Partenaires (accueil)", icon: "faq", perm: "content:read" },
       { href: "/content/offers", label: "Offres (accueil)", icon: "faq", perm: "content:read" },
+      { href: "/content/week-selections", label: "Sélections de la semaine", icon: "faq", perm: "content:read" },
       { href: "/content/pages", label: "Pages légales", icon: "pages", perm: "content:read" },
       { href: "/content/articles", label: "Articles du blog", icon: "articles", perm: "content:read" },
       { href: "/content/blog-categories", label: "Catégories du blog", icon: "categories", perm: "content:read" },
@@ -44,8 +47,10 @@ const GROUPS: { title: string; items: { href: string; label: string; icon: strin
     ],
   },
   {
-    title: "E-mails envoyés",
+    title: "Notifications et e-mails",
     items: [
+      { href: "/notifications", label: "Centre de notifications", icon: "notifications", perm: "notifications:read" },
+      { href: "/notifications/settings", label: "Préférences d'alertes", icon: "settings", perm: "notifications:read" },
       { href: "/emails/templates", label: "Contenu des e-mails", icon: "mail", perm: "notifications:read" },
       { href: "/emails/suppressions", label: "Adresses bloquées", icon: "mail", perm: "notifications:read" },
     ],

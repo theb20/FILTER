@@ -41,6 +41,10 @@ message OrderStatusChanged {
   string to = 3;
   string actor = 4;
   optional string reason = 5;
+  // Destinataire porté par l'événement (comme OrderPaid) : `number` est la référence visible du client.
+  string customer_email = 6;
+  string locale = 7;
+  string number = 8;
 }
 
 message OrderPaymentStatusChanged {
@@ -54,6 +58,9 @@ message OrderPaymentStatusChanged {
 message OrderPaymentExpired {
   string order_id = 1;
   string payment_kind = 2;
+  string customer_email = 3;
+  string locale = 4;
+  string number = 5;
 }
 
 message OrderPaid {
@@ -70,6 +77,11 @@ message OrderPaid {
 message OrderCancelled {
   string order_id = 1;
   string reason = 2;
+  string customer_email = 3;
+  string locale = 4;
+  string number = 5;
+  // true : un paiement a été encaissé, un remboursement est à faire.
+  bool refund_pending = 6;
 }
 
 // Créé à l'annulation d'une commande payée (automatic = true) ou manuellement.

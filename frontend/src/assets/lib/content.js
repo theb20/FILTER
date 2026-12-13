@@ -7,6 +7,8 @@ import { cached, getJson } from "./catalog.js";
 export const fetchHeroCards = () => cached("hero-cards", () => getJson("/hero-cards"));
 /** Partenaires de l'accueil (logos) : Contenu du site › Partenaires. */
 export const fetchPartners = () => cached("partners", () => getJson("/home-partners"));
+/** Sélections de la semaine (accueil) : grandes vignettes carrées saisies au backoffice. */
+export const fetchWeekSelections = () => cached("week-selections", () => getJson("/week-selections"));
 /**
  * Réglages de l'accueil : textes par langue (section secteurs, bandeau coupon), code promo affiché et rayon mis en avant.
  * Contenu du site › Textes de l'accueil.

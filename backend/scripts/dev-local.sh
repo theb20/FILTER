@@ -19,10 +19,10 @@ if [ "${1:-}" = "up" ] && [ "${FF_INFISICAL_ACTIVE:-}" != "1" ]; then
 fi
 D="${FF_DEV_DIR:-$HOME/.filterfinder}"
 PG_PORT="${FF_PG_PORT:-5433}"; NATS_PORT="${FF_NATS_PORT:-4223}"
-GW_ADDR="${FF_GATEWAY_ADDR:-127.0.0.1:8080}"; ID_ADDR="${FF_IDENTITY_ADDR:-127.0.0.1:9001}"; SRC_ADDR="${FF_SOURCING_ADDR:-127.0.0.1:9002}"; CAT_ADDR="${FF_CATALOG_ADDR:-127.0.0.1:9003}"; FIN_ADDR="${FF_FINANCE_ADDR:-127.0.0.1:9005}"; CON_ADDR="${FF_CONTENT_ADDR:-127.0.0.1:9004}"; NOT_ADDR="${FF_NOTIFICATION_ADDR:-127.0.0.1:9006}"; NOT_GRPC="${FF_NOTIFICATION_GRPC_ADDR:-127.0.0.1:9007}"
-ORIGINS="${ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}"
+GW_ADDR="${FF_GATEWAY_ADDR:-127.0.0.1:8080}"; ID_ADDR="${FF_IDENTITY_ADDR:-127.0.0.1:9001}"; SRC_ADDR="${FF_SOURCING_ADDR:-127.0.0.1:9002}"; CAT_ADDR="${FF_CATALOG_ADDR:-127.0.0.1:9003}"; FIN_ADDR="${FF_FINANCE_ADDR:-127.0.0.1:9005}"; CON_ADDR="${FF_CONTENT_ADDR:-127.0.0.1:9004}"; NOT_ADDR="${FF_NOTIFICATION_ADDR:-127.0.0.1:9006}"; NOT_GRPC="${FF_NOTIFICATION_GRPC_ADDR:-127.0.0.1:9007}"; ORD_ADDR="${FF_ORDERS_ADDR:-127.0.0.1:9008}"
+ORIGINS="${ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3100,http://localhost:5173}"
 PGBIN="$(brew --prefix postgresql@17 2>/dev/null)/bin"
-DB="filterfinder_identity"; DB_SRC="filterfinder_sourcing"; DB_CAT="filterfinder_catalog"; DB_FIN="filterfinder_finance"; DB_CON="filterfinder_content"; DB_NOT="filterfinder_notification"
+DB="filterfinder_identity"; DB_SRC="filterfinder_sourcing"; DB_CAT="filterfinder_catalog"; DB_FIN="filterfinder_finance"; DB_CON="filterfinder_content"; DB_NOT="filterfinder_notification"; DB_ORD="filterfinder_orders"
 SOCK="/tmp/ff-pg-$(id -u)"   # chemin court : la limite des sockets Unix est de ~100 caractères
 mkdir -p "$D"/{bin,log,run,nats} "$D/secrets" "$SOCK"; chmod 700 "$D/secrets"
 
@@ -32,6 +32,7 @@ url_cat() { echo "postgres://filterfinder@127.0.0.1:${PG_PORT}/${DB_CAT}?sslmode
 url_fin() { echo "postgres://filterfinder@127.0.0.1:${PG_PORT}/${DB_FIN}?sslmode=disable"; }
 url_con() { echo "postgres://filterfinder@127.0.0.1:${PG_PORT}/${DB_CON}?sslmode=disable"; }
 url_not() { echo "postgres://filterfinder@127.0.0.1:${PG_PORT}/${DB_NOT}?sslmode=disable"; }
+url_ord() { echo "postgres://filterfinder@127.0.0.1:${PG_PORT}/${DB_ORD}?sslmode=disable"; }
 
 # Géolocalisation APPROXIMATIVE des connexions (profil client) : base LOCALE DB-IP « IP to City Lite » (CC BY 4.0,
 # gratuite, sans compte), téléchargée une fois puis rafraîchie tous les 35 jours. Partagée entre environnements (60 Mo).
@@ -73,6 +74,8 @@ up() {
     || "$PGBIN/createdb" -h 127.0.0.1 -p "$PG_PORT" -U filterfinder "$DB_CON"
   "$PGBIN/psql" -h 127.0.0.1 -p "$PG_PORT" -U filterfinder -d postgres -Atc "select 1 from pg_database where datname='$DB_NOT'" | grep -q 1 \
     || "$PGBIN/createdb" -h 127.0.0.1 -p "$PG_PORT" -U filterfinder "$DB_NOT"
+  "$PGBIN/psql" -h 127.0.0.1 -p "$PG_PORT" -U filterfinder -d postgres -Atc "select 1 from pg_database where datname='$DB_ORD'" | grep -q 1 \
+    || "$PGBIN/createdb" -h 127.0.0.1 -p "$PG_PORT" -U filterfinder "$DB_ORD"
   geoip_fetch
   [ -f "$D/secrets/finance_bank.key" ] || { (umask 077; openssl rand -base64 32 > "$D/secrets/finance_bank.key"); echo "clé de chiffrement des numéros de compte bancaire créée : $D/secrets/finance_bank.key (SAUVEGARDEZ-LA : sans elle, les numéros enregistrés sont perdus)"; }
   [ -f "$D/secrets/staff_totp.key" ] || { (umask 077; openssl rand -base64 32 > "$D/secrets/staff_totp.key"); echo "clé de chiffrement 2FA créée : $D/secrets/staff_totp.key (SAUVEGARDEZ-LA : sans elle, les 2FA enregistrés sont perdus)"; }
@@ -86,6 +89,7 @@ up() {
   (cd "$ROOT/services/finance" && go build -o "$D/bin/finance" ./cmd/finance)
   (cd "$ROOT/services/content" && go build -o "$D/bin/content" ./cmd/content)
   (cd "$ROOT/services/notification" && go build -o "$D/bin/notification" ./cmd/notification)
+  (cd "$ROOT/services/orders" && go build -o "$D/bin/orders" ./cmd/orders)
   common_env
   stop_app
   # E-mails réels (Resend). La clé vient d'Infisical ou de l'environnement du processus ;
@@ -105,6 +109,11 @@ up() {
   for _ in $(seq 1 30); do nc -z "${FIN_ADDR%:*}" "${FIN_ADDR##*:}" 2>/dev/null && break; sleep 0.5; done
   DATABASE_URL="$(url_con)" CONTENT_GRPC_ADDR="$CON_ADDR" nohup "$D/bin/content" >"$D/log/content.log" 2>&1 </dev/null & echo $! > "$D/run/content.pid"
   for _ in $(seq 1 30); do nc -z "${CON_ADDR%:*}" "${CON_ADDR##*:}" 2>/dev/null && break; sleep 0.5; done
+  # Service orders : panier, commandes, stock. Il lit les prix au catalogue, les réglages au contenu et les moyens
+  # de paiement à finance : il démarre donc APRÈS eux.
+  DATABASE_URL="$(url_ord)" ORDERS_GRPC_ADDR="$ORD_ADDR" CATALOG_ADDR="$CAT_ADDR" CONTENT_ADDR="$CON_ADDR" FINANCE_ADDR="$FIN_ADDR" \
+    nohup "$D/bin/orders" >"$D/log/orders.log" 2>&1 </dev/null & echo $! > "$D/run/orders.pid"
+  for _ in $(seq 1 30); do nc -z "${ORD_ADDR%:*}" "${ORD_ADDR##*:}" 2>/dev/null && break; sleep 0.5; done
   # Service notification : SEUL émetteur d'e-mails. Il a sa PROPRE base (gabarits, adresses supprimées) et
   # n'ouvre aucun port : il ne fait que lire NATS.
   #
@@ -120,11 +129,12 @@ up() {
       nohup "$D/bin/notification" >"$D/log/notification.log" 2>&1 </dev/null & echo $! > "$D/run/notification.pid"
       for _ in $(seq 1 30); do nc -z "${NOT_GRPC%:*}" "${NOT_GRPC##*:}" 2>/dev/null && break; sleep 0.5; done
   fi
-  ENV=dev UPLOAD_DIR="$D/uploads" SOURCING_ADDR="$SRC_ADDR" CATALOG_ADDR="$CAT_ADDR" FINANCE_ADDR="$FIN_ADDR" CONTENT_ADDR="$CON_ADDR" NOTIFICATION_ADDR="$NOT_GRPC" GATEWAY_ADDR="$GW_ADDR" IDENTITY_ADDR="$ID_ADDR" ALLOWED_ORIGINS="$ORIGINS" COOKIE_SECURE=false nohup "$D/bin/gateway" >"$D/log/gateway.log" 2>&1 </dev/null & echo $! > "$D/run/gateway.pid"
+  # En local, site, back-office et pré-rendu partagent 127.0.0.1 : 120 requêtes/minute bloque vite la navigation.
+  ENV=dev ANON_PER_MINUTE="${FF_DEV_ANON_PER_MINUTE:-1200}" NATS_URL="nats://127.0.0.1:${NATS_PORT}" UPLOAD_DIR="$D/uploads" SOURCING_ADDR="$SRC_ADDR" CATALOG_ADDR="$CAT_ADDR" FINANCE_ADDR="$FIN_ADDR" CONTENT_ADDR="$CON_ADDR" ORDERS_ADDR="$ORD_ADDR" NOTIFICATION_ADDR="$NOT_GRPC" GATEWAY_ADDR="$GW_ADDR" IDENTITY_ADDR="$ID_ADDR" ALLOWED_ORIGINS="$ORIGINS" COOKIE_SECURE=false nohup "$D/bin/gateway" >"$D/log/gateway.log" 2>&1 </dev/null & echo $! > "$D/run/gateway.pid"
   sleep 1; status
 }
 
-stop_app() { for p in gateway notification content finance catalog sourcing identity; do [ -f "$D/run/$p.pid" ] && kill "$(cat "$D/run/$p.pid")" 2>/dev/null || true; rm -f "$D/run/$p.pid"; done; }
+stop_app() { for p in gateway notification orders content finance catalog sourcing identity; do [ -f "$D/run/$p.pid" ] && kill "$(cat "$D/run/$p.pid")" 2>/dev/null || true; rm -f "$D/run/$p.pid"; done; }
 
 down() {
   stop_app
@@ -134,7 +144,7 @@ down() {
 }
 
 status() {
-  for p in identity sourcing catalog finance content notification gateway; do
+  for p in identity sourcing catalog finance content orders notification gateway; do
     if [ -f "$D/run/$p.pid" ] && kill -0 "$(cat "$D/run/$p.pid")" 2>/dev/null; then echo "$p : démarré (pid $(cat "$D/run/$p.pid"))"; else echo "$p : arrêté"; fi
   done
   "$PGBIN/pg_isready" -q -h 127.0.0.1 -p "$PG_PORT" && echo "postgresql : prêt (port $PG_PORT)" || echo "postgresql : arrêté"
@@ -146,7 +156,7 @@ case "${1:-}" in
   up) up ;;
   down) down ;;
   status) status ;;
-  logs) tail -n 40 "$D"/log/identity.log "$D"/log/sourcing.log "$D"/log/catalog.log "$D"/log/finance.log "$D"/log/content.log "$D"/log/notification.log "$D"/log/gateway.log ;;
+  logs) tail -n 40 "$D"/log/identity.log "$D"/log/sourcing.log "$D"/log/catalog.log "$D"/log/finance.log "$D"/log/content.log "$D"/log/orders.log "$D"/log/notification.log "$D"/log/gateway.log ;;
   mail) touch "$D/log/mail.log"; tail -n "${2:-30}" "$D/log/mail.log" ;;
   blocks|unblock)
     [ -x "$D/bin/notification" ] || { echo "lancez d'abord : dev-local.sh up"; exit 1; }

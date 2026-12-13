@@ -104,6 +104,9 @@ func TestLiveEventsMatchWhatIdentityPublishes(t *testing.T) {
 		EvSessionsRevoked: true, EvLoginSucceeded: true,
 		// Service finance (flux PAYMENT) : paiement d'un devis confirmé (déc. 2026).
 		EvQuotePaymentConfirmed: true,
+		// Commande directe (déc. 2026) : service orders (flux ORDER) et paiements de commande (finance, flux PAYMENT).
+		EvOrderPlaced: true, EvOrderPaid: true, EvOrderStatusChanged: true, EvOrderCancelled: true,
+		EvOrderPaymentExpired: true, EvPaymentFailed: true,
 	}
 	live := LiveEvents()
 	if len(live) != len(published) {
@@ -161,6 +164,25 @@ func TestQuoteRequestNotifiesBothSides(t *testing.T) {
 	}
 	if !client || !staff {
 		t.Errorf("accusé client = %v, alerte commerciale = %v", client, staff)
+	}
+}
+
+func TestNewOrderNotifiesCustomerAndAuthorizedStaff(t *testing.T) {
+	rules := RulesFor(EvOrderPlaced)
+	if len(rules) != 2 {
+		t.Fatalf("%d règles pour une nouvelle commande, 2 attendues", len(rules))
+	}
+	var customer, staff bool
+	for _, rule := range rules {
+		if rule.To == ToEventField && rule.Field == "customer_email" && rule.TemplateKey == "order.confirmation" {
+			customer = true
+		}
+		if rule.To == ToStaffWithPermission && rule.Permission == "orders:read" && rule.TemplateKey == "staff.order_placed" {
+			staff = true
+		}
+	}
+	if !customer || !staff {
+		t.Errorf("e-mail client = %v, alerte e-mail équipe = %v", customer, staff)
 	}
 }
 

@@ -7,11 +7,15 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/theb20/FILTER/backend/pkg/apperr"
+	cartv1 "github.com/theb20/FILTER/backend/pkg/gen/cart/v1"
 	catalogadminv1 "github.com/theb20/FILTER/backend/pkg/gen/catalogadmin/v1"
 	contentadminv1 "github.com/theb20/FILTER/backend/pkg/gen/contentadmin/v1"
 	financeadminv1 "github.com/theb20/FILTER/backend/pkg/gen/financeadmin/v1"
+	fulfillmentv1 "github.com/theb20/FILTER/backend/pkg/gen/fulfillment/v1"
 	identityv1 "github.com/theb20/FILTER/backend/pkg/gen/identity/v1"
 	notificationv1 "github.com/theb20/FILTER/backend/pkg/gen/notification/v1"
+	orderv1 "github.com/theb20/FILTER/backend/pkg/gen/order/v1"
+	paymentv1 "github.com/theb20/FILTER/backend/pkg/gen/payment/v1"
 	sourcingv1 "github.com/theb20/FILTER/backend/pkg/gen/sourcing/v1"
 	"github.com/theb20/FILTER/backend/services/gateway/internal/api"
 	"google.golang.org/grpc/codes"
@@ -31,6 +35,11 @@ type handler struct {
 	// notif : nil tant que le service notification n'est pas configuré. Il ne sert QU'À l'administration du
 	// contenu des e-mails et de la liste de blocage ; le gateway ne peut déclencher aucun envoi.
 	notif notificationv1.NotificationServiceClient
+	// Commande directe (phase 1) : service orders (panier, commandes, stock) et paiement des commandes (finance). nil = 501.
+	cart cartv1.CartServiceClient
+	ord  orderv1.OrderServiceClient
+	ful  fulfillmentv1.FulfillmentServiceClient
+	pay  paymentv1.PaymentServiceClient
 }
 
 var _ api.Handler = (*handler)(nil)

@@ -57,7 +57,7 @@ export default function AddressFields({ prefix, value, errors, onChange, disable
 
   const err = (name) => errors[`${prefix}.${name}`];
   /** Props communes à chaque champ (identifiant unique, valeur, erreur traduite). */
-  const common = (name) => ({ key: name, id: `${base}-${name}`, name, value: value[name], error: err(name), disabled, onChange, t });
+  const common = (name) => ({ id: `${base}-${name}`, name, value: value[name], error: err(name), disabled, onChange, t });
 
   const cities = citiesOf(value.country || DEFAULT_COUNTRY);
   const cityId = `${base}-city`;

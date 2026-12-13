@@ -4,6 +4,7 @@ import { startTransition, useActionState } from "react";
 import { btnCls, btnGhostCls, inputCls, Notice } from "@/components/ui/ui";
 import { ACCOUNT_KIND_LABEL, JOURNAL_KIND_LABEL, type AccountKind, type FinAccount, type FinJournal } from "@/lib/types";
 import { importAccounts } from "@/app/(admin)/finance/actions";
+import { useActionNotification } from "@/components/ui/notifications";
 
 export function AccountFields({ value }: { value?: FinAccount }) {
   return (
@@ -47,6 +48,7 @@ export function JournalFields({ value }: { value?: FinJournal }) {
 /** Import CSV du plan comptable : « Simuler » (par défaut) puis « Importer ». Le rapport s'affiche sous le formulaire. */
 export function ImportForm() {
   const [state, run, pending] = useActionState(importAccounts, undefined);
+  useActionNotification(state);
   const submit = (mode: "simulate" | "import") => (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     const form = e.currentTarget.form;
@@ -60,12 +62,12 @@ export function ImportForm() {
       {state?.error && <Notice kind="error">{state.error}</Notice>}
       {state?.ok && <Notice kind="ok">{state.ok}</Notice>}
       <label className="block text-sm font-medium text-night">Contenu du fichier
-        <textarea name="csv" rows={12} required placeholder={"code;libelle;nature\n512;Banque;asset\n706;Prestations de services;income"} className={`${inputCls} font-mono text-sm`} />
+        <textarea data-guide="account-import-input" name="csv" rows={12} required placeholder={"code;libelle;nature\n512;Banque;asset\n706;Prestations de services;income"} className={`${inputCls} font-mono text-sm`} />
         <span className="mt-1 block text-xs font-normal text-slate">Une ligne par compte : code ; libellé ; nature (asset, liability, equity, income, expense, other). Séparateur « ; » ou « , ». Un code déjà présent est ignoré, jamais écrasé.</span>
       </label>
       <div className="flex flex-wrap gap-3">
-        <button type="button" disabled={pending} onClick={submit("simulate")} className={btnGhostCls}>{pending ? "Patientez…" : "Simuler"}</button>
-        <button type="button" disabled={pending} onClick={submit("import")} className={btnCls}>Importer</button>
+        <button type="button" data-guide="account-import-simulate" disabled={pending} onClick={submit("simulate")} className={btnGhostCls}>{pending ? "Patientez…" : "Simuler"}</button>
+        <button type="button" data-guide="account-import-submit" disabled={pending} onClick={submit("import")} className={btnCls}>Importer</button>
       </div>
     </form>
   );

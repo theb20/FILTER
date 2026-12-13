@@ -12,13 +12,24 @@ const DEFAULT_SHORTCUTS = [
   { key: "latest", to: "/#latest-title", icon: Sparkles, color: "#7c3aed" },
   { key: "reviews", to: "/#reviews", icon: ThumbsUp, color: "#c94bd9" },
 ];
+const SHORTCUT_STYLES = Object.fromEntries(
+  DEFAULT_SHORTCUTS.map(({ key, icon, color }) => [key, { icon, color }]),
+);
 
 export default function QuickLinkCarousel({ items }) {
   const { t } = useI18n();
   const viewport = useRef(null);
   const [edges, setEdges] = useState({ start: true, end: false });
   const shortcuts = items.length
-    ? items.map((item) => ({ ...item, to: item.link || "/category" }))
+    ? items.map((item) => {
+      const style = SHORTCUT_STYLES[item.key];
+      return {
+        ...item,
+        ...style,
+        color: item.textColor || style?.color,
+        to: item.link || "/category",
+      };
+    })
     : DEFAULT_SHORTCUTS.map((item) => ({ ...item, title: t(`quick.${item.key}`) }));
 
   const updateEdges = useCallback(() => {
@@ -50,7 +61,7 @@ export default function QuickLinkCarousel({ items }) {
   };
 
   return (
-    <section aria-labelledby="quick-links-title" className="py-4 bg-white backdrop-blur-sm">
+    <section aria-labelledby="quick-links-title" className="mt-6 py-4 bg-white backdrop-blur-sm">
       <h2 id="quick-links-title" className="sr-only">{t("quick.title")}</h2>
       <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
         <div className="mb-4 hidden lg:flex flex justify-end gap-3">
@@ -81,12 +92,12 @@ export default function QuickLinkCarousel({ items }) {
           {shortcuts.map((shortcut) => {
             const Icon = shortcut.icon;
             return (
-              <li key={shortcut.id ?? shortcut.key} className="w-36 shrink-0 snap-start sm:w-44 lg:w-[200px]">
+              <li key={shortcut.id ?? shortcut.key} className="w-36 shrink-0 snap-start sm:w-44 lg:w-[200px] ">
                 <CardLink to={shortcut.to} className="group flex flex-col items-center text-center">
-                  <span className="flex aspect-square bg-gray-200/50  w-32 items-center justify-center rounded-full bg-[#f4f5f9] transition-transform group-hover:scale-[1.03] sm:w-40 lg:w-[150px]">
-                    {shortcut.imageUrl
-                      ? <img src={shortcut.imageUrl} alt="" className="h-16 w-16 object-contain sm:h-20 sm:w-20 lg:h-24 lg:w-24" />
-                      : Icon && <Icon size={76} strokeWidth={2.8} color={shortcut.color} aria-hidden="true" />}
+                  <span className="flex aspect-square bg-gray-200/50  w-32 h-32 items-center justify-center rounded-full bg-[#f4f5f9] transition-transform group-hover:scale-[1.03] sm:w-40 lg:w-[150px] lg:h-[150px]">
+                    {Icon
+                      ? <Icon size={56} strokeWidth={2.8} color={shortcut.color} aria-hidden="true" />
+                      : shortcut.imageUrl && <img src={shortcut.imageUrl} alt="" className="h-6 w-6 object-contain sm:h-20 sm:w-20 lg:h-[56px] lg:w-auto" />}
                   </span>
                   <span className="mt-3 line-clamp-2 text-[15px] font-semibold leading-5 text-night sm:mt-4 sm:text-base">
                     {shortcut.title}

@@ -100,7 +100,7 @@ const (
 	EvDataExport     = "identity.user_data_export_requested.v1"
 	EvErasureDone    = "identity.user_erasure_completed.v1"
 
-	// ── order / payment (service non construit) ──────────────────────────────
+	// ── order / payment : commandes (service orders, flux ORDER) et leurs paiements (service finance, flux PAYMENT)
 	EvOrderPlaced         = "order.placed.v1"
 	EvOrderPaid           = "order.paid.v1"
 	EvOrderStatusChanged  = "order.status_changed.v1"
@@ -216,32 +216,37 @@ var Rules = []Rule{
 	// ── Commandes et paiements ───────────────────────────────────────────────
 	{
 		Event: EvOrderPlaced, TemplateKey: "order.confirmation",
-		To: ToEventField, Field: "customer_email", Mandatory: true, Status: Planned,
+		To: ToEventField, Field: "customer_email", Mandatory: true, Status: Live,
 		Why: "Accusé de commande : récapitulatif et référence de suivi.",
 	},
 	{
+		Event: EvOrderPlaced, TemplateKey: "staff.order_placed",
+		To: ToStaffWithPermission, Permission: "orders:read", Mandatory: true, Status: Live,
+		Why: "Alerte l'équipe qui consulte les commandes dès qu'une nouvelle commande est reçue.",
+	},
+	{
 		Event: EvOrderPaid, TemplateKey: "order.paid",
-		To: ToEventField, Field: "customer_email", Mandatory: true, Status: Planned,
+		To: ToEventField, Field: "customer_email", Mandatory: true, Status: Live,
 		Why: "Confirme l'encaissement et déclenche la préparation.",
 	},
 	{
 		Event: EvOrderStatusChanged, TemplateKey: "order.status_changed",
-		To: ToOrderCustomer, Mandatory: true, Status: Planned,
-		Why: "Expédition, livraison, retour : chaque étape visible du client.",
+		To: ToEventField, Field: "customer_email", Mandatory: true, VariantField: "to", Status: Live,
+		Why: "Préparation, expédition, livraison : chaque étape visible du client (un gabarit par statut atteint).",
 	},
 	{
 		Event: EvOrderCancelled, TemplateKey: "order.cancelled",
-		To: ToOrderCustomer, Mandatory: true, Status: Planned,
-		Why: "Annulation : motif et remboursement éventuel.",
+		To: ToEventField, Field: "customer_email", Mandatory: true, VariantField: "refund_pending", Status: Live,
+		Why: "Annulation : motif, et remboursement à venir si un paiement avait été encaissé.",
 	},
 	{
 		Event: EvOrderPaymentExpired, TemplateKey: "order.payment_expired",
-		To: ToOrderCustomer, Mandatory: true, Status: Planned,
+		To: ToEventField, Field: "customer_email", Mandatory: true, Status: Live,
 		Why: "Le prépaiement n'est pas arrivé à temps : la commande est annulée, le stock libéré.",
 	},
 	{
 		Event: EvPaymentFailed, TemplateKey: "payment.failed",
-		To: ToEventField, Field: "customer_email", Mandatory: true, Status: Planned,
+		To: ToEventField, Field: "customer_email", Mandatory: true, Status: Live,
 		Why: "Le paiement a échoué : le client doit pouvoir réessayer avant expiration.",
 	},
 	{

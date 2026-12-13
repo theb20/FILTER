@@ -4,7 +4,7 @@ import { gateway, type ApiResult } from "./api";
 import { clearSession, getAccess, getRefresh, setSession, type StaffTokens } from "./session";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-type Opts = { body?: unknown; query?: Record<string, string | number | undefined> };
+type Opts = { body?: unknown; query?: Record<string, string | number | undefined>; headers?: Record<string, string> };
 
 /** Lecture depuis un composant serveur. 401 → renouvellement de session puis retour sur `returnTo` ; 403/404 → pages dédiées. */
 export async function adminGet<T>(path: string, returnTo: string, opts: Opts = {}): Promise<T> {
@@ -30,7 +30,7 @@ export async function adminGetOpt<T>(path: string, returnTo: string, opts: Opts 
 /** Écriture depuis une action serveur : renouvelle la session si besoin (les cookies sont modifiables ici) puis réessaie une fois. */
 export async function adminAct<T = unknown>(method: Method, path: string, opts: Opts = {}): Promise<ApiResult<T>> {
   let token = await getAccess();
-  let r = token ? await gateway<T>(path, { method, token, body: opts.body, query: opts.query }) : null;
+  let r = token ? await gateway<T>(path, { method, token, body: opts.body, query: opts.query, headers: opts.headers }) : null;
   if (!r || (!r.ok && r.status === 401)) {
     const refresh = await getRefresh();
     const t = refresh ? await gateway<StaffTokens>("/admin/auth/refresh", { method: "POST", body: { refreshToken: refresh } }) : null;
@@ -40,7 +40,7 @@ export async function adminAct<T = unknown>(method: Method, path: string, opts: 
     }
     await setSession(t.data);
     token = t.data.accessToken;
-    r = await gateway<T>(path, { method, token, body: opts.body, query: opts.query });
+    r = await gateway<T>(path, { method, token, body: opts.body, query: opts.query, headers: opts.headers });
   }
   return r;
 }

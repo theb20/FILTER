@@ -24,7 +24,7 @@ export default async function BankAccountPage({ params, searchParams }: { params
         action={<><LinkButton href={`/finance/bank/${id}/lines`} variant="ghost">Mouvements du relevé</LinkButton>{can(perms, "treasury:reconcile") && <LinkButton href={`/finance/bank/${id}/reconcile`}>Rapprocher</LinkButton>}</>} />
       {ok && <Notice kind="ok">{ok === "created" ? "Compte créé." : "Compte modifié."}</Notice>}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div data-guide="bank-balances" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Solde du grand livre" value={fmtBalance(sum.ledgerBalance, cur)} hint="écritures validées" />
         <StatCard label="Solde du relevé" value={b.lastStatementDate ? fmtBalance(sum.statementBalance, cur) : "—"} hint={b.lastStatementDate ? `au ${dateFr(b.lastStatementDate)}` : "aucun relevé importé"} />
         <StatCard label="Écart" value={b.lastStatementDate ? fmtMoney(sum.difference, cur, { sign: true }) : "—"} hint="grand livre − relevé" tone={b.lastStatementDate && sum.difference !== 0 ? "alert" : "default"} />
@@ -45,7 +45,7 @@ export default async function BankAccountPage({ params, searchParams }: { params
       )}
 
       {write && b.active && (
-        <Card title="Importer un relevé" description="Simulez d’abord : rien n’est écrit tant que vous n’avez pas cliqué sur « Importer ». Un relevé importé ne se modifie plus.">
+        <Card guide="bank-import" title="Importer un relevé" description="Simulez d’abord : rien n’est écrit tant que vous n’avez pas cliqué sur « Importer ». Un relevé importé ne se modifie plus.">
           <StatementImportForm accountId={id} currency={cur} />
         </Card>
       )}

@@ -804,3 +804,50 @@ func (h *handler) AdminHomeSettingsPut(ctx context.Context, req *api.CmsHomeSett
 func (h *handler) GetHomeSettings(ctx context.Context) (api.GetHomeSettingsRes, error) {
 	return settingsGetAs[api.CmsHomeSettings](h, ctx, "home")
 }
+
+func (h *handler) AdminWeekSelectionList(ctx context.Context, p api.AdminWeekSelectionListParams) (api.AdminWeekSelectionListRes, error) {
+	docs, pg, err := h.contentList(ctx, "week_selection", p.Q.Or(""), nil, p.Page, p.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	out := &api.CmsWeekSelectionPage{Items: make([]api.CmsWeekSelection, 0, len(docs)), Page: toPageInfo(pg)}
+	for _, d := range docs {
+		v, err := decodeDoc[api.CmsWeekSelection](d)
+		if err != nil {
+			return nil, err
+		}
+		out.Items = append(out.Items, *v)
+	}
+	return out, nil
+}
+
+func (h *handler) AdminWeekSelectionCreate(ctx context.Context, req *api.CmsWeekSelectionInput) (api.AdminWeekSelectionCreateRes, error) {
+	d, err := h.contentCreate(ctx, "week_selection", req, nil)
+	if err != nil {
+		return nil, err
+	}
+	return decodeDoc[api.CmsWeekSelection](d)
+}
+
+func (h *handler) AdminWeekSelectionGet(ctx context.Context, p api.AdminWeekSelectionGetParams) (api.AdminWeekSelectionGetRes, error) {
+	d, err := h.contentGet(ctx, "week_selection", p.ID.String())
+	if err != nil {
+		return nil, err
+	}
+	return decodeDoc[api.CmsWeekSelection](d)
+}
+
+func (h *handler) AdminWeekSelectionUpdate(ctx context.Context, req *api.CmsWeekSelectionInput, p api.AdminWeekSelectionUpdateParams) (api.AdminWeekSelectionUpdateRes, error) {
+	d, err := h.contentUpdate(ctx, "week_selection", p.ID.String(), req, true, nil)
+	if err != nil {
+		return nil, err
+	}
+	return decodeDoc[api.CmsWeekSelection](d)
+}
+
+func (h *handler) AdminWeekSelectionDelete(ctx context.Context, p api.AdminWeekSelectionDeleteParams) (api.AdminWeekSelectionDeleteRes, error) {
+	if err := h.contentDelete(ctx, "week_selection", p.ID.String()); err != nil {
+		return nil, err
+	}
+	return &api.AdminWeekSelectionDeleteNoContent{}, nil
+}

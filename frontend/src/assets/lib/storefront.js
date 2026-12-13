@@ -85,3 +85,28 @@ export function productsInCategory(products, slug) {
 export function ratingsById(list) {
   return new Map(list.map((r) => [r.productId, { average: r.average, count: r.count }]));
 }
+
+/**
+ * Onglets des meilleures ventes : un par rayon (catégorie de premier niveau), dans l'ordre du meilleur produit de chaque
+ * rayon ; à l'intérieur, l'ordre du classement. @param {{categoryPath: string[], category: string, categoryName: string}[]} items
+ * @param {{slug: string, name: string}[]} tree catégories de premier niveau (pour le nom du rayon)
+ */
+export function bestSellerTabs(items, tree) {
+  const names = new Map((tree ?? []).map((c) => [c.slug, c.name]));
+  /** @type {Map<string, {slug: string, name: string, products: any[]}>} */
+  const tabs = new Map();
+  for (const p of items) {
+    const slug = p.categoryPath?.[0] || p.category;
+    if (!slug) continue;
+    if (!tabs.has(slug)) tabs.set(slug, { slug, name: names.get(slug) || p.categoryName || slug, products: [] });
+    tabs.get(slug).products.push(p);
+  }
+  return [...tabs.values()];
+}
+
+/** Produits des catégories préférées (rayon ou sous-catégorie) ; sans préférence, tous. @param {string[]} prefs */
+export function preferredProducts(products, prefs) {
+  if (!prefs?.length) return products;
+  const want = new Set(prefs);
+  return products.filter((p) => want.has(p.category) || (p.categoryPath ?? []).some((s) => want.has(s)));
+}

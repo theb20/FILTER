@@ -7,7 +7,7 @@ import { clampQty, hasPriceChanged, nextTier, priceLine } from "./cartMath.js";
  * @typedef {import("./catalog.js").CatalogProduct & { volumeTiers?: { minQuantity: number, percent: number }[], attributes?: { label: string, unit: string | null, value: string | number | boolean }[], compat?: string[] }} LineProduct
  */
 
-/** Tant que le stock n'est pas géré par le backend, la quantité n'est bornée que par cette limite technique. */
+/** Limite technique quand l'API ne fournit pas de quantité disponible. */
 export const MAX_QTY = 9999;
 
 /** @param {string} availability @returns {"in" | "low" | "out" | "request" | "made"} */
@@ -35,7 +35,7 @@ export function buildLine(entry, product) {
     reference: product.reference,
     brand: product.brand,
     quantity,
-    stock: MAX_QTY,
+    stock: product.availabilityQuantity ?? MAX_QTY,
     status: lineStatus(product.availability),
     leadTimeDays: product.leadTimeDays,
     onQuote: product.onQuote,

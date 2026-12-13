@@ -1,6 +1,18 @@
 import { create } from "zustand";
 import { request } from "../lib/api.js";
 
+let refreshPromise = null;
+let refreshGeneration = 0;
+
+function refreshSession() {
+  if (!refreshPromise) {
+    refreshPromise = request("/auth/refresh", { method: "POST" }).finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
 // Session du client. `status` : "unknown" (avant la première vérification) | "anonymous" | "authenticated".
 // Le jeton d'accès n'est conservé qu'en mémoire : un rechargement de page le récupère via le cookie de rafraîchissement.
 export const useAuth = create((set, get) => ({
@@ -11,8 +23,9 @@ export const useAuth = create((set, get) => ({
   /** Restaure la session au chargement (cookie de rafraîchissement) — silencieux si aucune session. */
   async init() {
     if (get().status !== "unknown") return;
-    const r = await request("/auth/refresh", { method: "POST" });
+    const r = await refreshSession();
     if (!r.ok) return set({ status: "anonymous", user: null, accessToken: null });
+    refreshGeneration += 1;
     await get().loadMe(r.data.accessToken);
   },
 
@@ -55,14 +68,24 @@ export const useAuth = create((set, get) => ({
    * @param {string} path @param {{method?: string, body?: any}} [opts]
    */
   async call(path, opts = {}) {
-    const r = await request(path, { ...opts, token: get().accessToken });
+    const accessToken = get().accessToken;
+    const generation = refreshGeneration;
+    const r = await request(path, { ...opts, token: accessToken });
     if (r.status !== 401) return r;
-    const ref = await request("/auth/refresh", { method: "POST" });
+    const latestToken = get().accessToken;
+    if (latestToken !== accessToken) {
+      if (latestToken && refreshGeneration !== generation) {
+        return request(path, { ...opts, token: latestToken });
+      }
+      return r;
+    }
+    const ref = await refreshSession();
     if (!ref.ok) {
-      set({ status: "anonymous", user: null, accessToken: null });
+      if (ref.status === 401) set({ status: "anonymous", user: null, accessToken: null });
       return r;
     }
     set({ accessToken: ref.data.accessToken });
+    refreshGeneration += 1;
     return request(path, { ...opts, token: ref.data.accessToken });
   },
 
@@ -104,5 +127,8 @@ export async function fetchOAuthProviders() {
  * La disponibilité du fournisseur est connue d'avance par `fetchOAuthProviders` : le bouton n'existe pas sinon.
  */
 export function startGoogle() {
-  window.location.assign(`/v1/auth/oauth/google/start?redirectUri=${encodeURIComponent(oauthReturnUrl())}`);
+  // Préfixe de l'API comme `request` : vide en dev (Vite relaie /v1), domaine de l'API en production (Firebase ne
+  // sert que le site : un /v1 relatif y tomberait sur la page de l'application).
+  const base = import.meta.env.VITE_API_URL ?? "";
+  window.location.assign(`${base}/v1/auth/oauth/google/start?redirectUri=${encodeURIComponent(oauthReturnUrl())}`);
 }

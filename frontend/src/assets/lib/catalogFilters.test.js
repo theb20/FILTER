@@ -31,6 +31,22 @@ describe("matches", () => {
     expect(matches(PRODUCTS[1], { sectorIds: new Set(["1"]) })).toBe(false);
     expect(matches(PRODUCTS[1], { inStockOnly: true })).toBe(false);
   });
+  it("filtre par plage de prix, note publiée et offre active", () => {
+    const filters = {
+      minPrice: 7000,
+      maxPrice: 15000,
+      minRating: 4,
+      ratings: new Map([["1", { average: 4.5 }], ["2", { average: 3.9 }]]),
+      promotedOnly: true,
+      promotedIds: new Set(["1", "2"]),
+    };
+    expect(matches(PRODUCTS[0], filters)).toBe(true);
+    expect(matches(PRODUCTS[1], filters)).toBe(false);
+    expect(matches(PRODUCTS[3], filters)).toBe(false);
+    expect(matches(PRODUCTS[0], filters, "price")).toBe(true);
+    expect(matches(PRODUCTS[0], filters, "rating")).toBe(true);
+    expect(matches(PRODUCTS[0], filters, "promo")).toBe(true);
+  });
   it("neutralise la facette demandée", () => {
     expect(matches(PRODUCTS[1], { brands: ["Mann"] }, "brands")).toBe(true);
     expect(matches(PRODUCTS[1], { inStockOnly: true }, "stock")).toBe(true);

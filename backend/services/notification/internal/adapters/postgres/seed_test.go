@@ -59,6 +59,9 @@ func TestEveryLiveRuleHasItsTemplateSeeded(t *testing.T) {
 		"reason":  {"changed", "reset"},
 		"scope":   {"others", "all"},
 		"method":  {"mobile_money", "bank_transfer"},
+		// Commandes : statut atteint (les annulations ont leur propre e-mail) et remboursement à venir.
+		"to":             {"preparing", "shipped", "delivered"},
+		"refund_pending": {"true", "false"},
 	}
 	for _, r := range domain.Rules {
 		if r.Status != domain.Live {

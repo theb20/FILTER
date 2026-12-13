@@ -453,8 +453,7 @@ func (s *Service) HandlePaymentNotification(ctx context.Context, provider string
 	}
 	p, err := s.Store.QuotePaymentByMerchantTx(ctx, n.MerchantTxID)
 	if errors.Is(err, ErrNotFound) {
-		slog.Info("paiement : notification d'une transaction inconnue ignorée")
-		return nil
+		return s.handleOrderNotification(ctx, n) // paiement d'une commande (identifiant « FFO… »)
 	}
 	if err != nil {
 		return fail(err)
@@ -628,3 +627,5 @@ func (s *Service) RecordQuotePaymentAccounting(ctx context.Context, a Actor, id 
 	}
 	return s.Store.QuotePaymentByID(ctx, id, false)
 }
+
+func sameHash(a, b []byte) bool { return subtle.ConstantTimeCompare(a, b) == 1 }

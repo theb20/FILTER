@@ -48,7 +48,7 @@ export default async function ReconcilePage({ params, searchParams }: { params: 
       {sp.ok === "unmatched" && <Notice kind="ok">Rapprochement retiré : l’écart réapparaît.</Notice>}
       {todo.length === 0 && !selected ? <EmptyState title="Rien à rapprocher" hint="Toutes les lignes importées sont rapprochées, ou aucun relevé n’a encore été importé." /> : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <Card title={`Lignes du relevé à rapprocher (${todo.length})`}>
+          <Card guide="bank-reconcile-lines" title={`Lignes du relevé à rapprocher (${todo.length})`}>
             <ul className="divide-y divide-line">
               {todo.map((l) => (
                 <li key={l.id}>
@@ -63,7 +63,7 @@ export default async function ReconcilePage({ params, searchParams }: { params: 
 
           <div className="space-y-5">
             {selected && (
-              <Card title="Ligne sélectionnée" action={<Badge tone={LINE_STATUS_TONE[selected.status]}>{LINE_STATUS_LABEL[selected.status]}</Badge>}>
+              <Card guide="bank-reconcile-selected" title="Ligne sélectionnée" action={<Badge tone={LINE_STATUS_TONE[selected.status]}>{LINE_STATUS_LABEL[selected.status]}</Badge>}>
                 <p className="text-sm text-night"><strong>{selected.label}</strong> · {dateFr(selected.lineDate)} · <span className="tabular-nums">{fmtMoney(selected.amount, cur, { sign: true })}</span></p>
                 <p className="mt-1 text-sm text-slate">Rapproché {fmtMoney(selected.matched, cur)} · reste {fmtMoney(selected.remaining, cur)}</p>
                 {selected.matches.length > 0 && (
@@ -80,7 +80,7 @@ export default async function ReconcilePage({ params, searchParams }: { params: 
             )}
             {selected && selected.remaining > 0 && (
               <>
-                <Card title="Suggestions" description="Même sens, montant et date proches, mots communs. À confirmer une à une.">
+                <Card guide="bank-reconcile-suggestions" title="Suggestions" description="Même sens, montant et date proches, mots communs. À confirmer une à une.">
                   {cands.items.length === 0 ? <p className="text-sm text-slate">Aucune suggestion.</p> : <ul className="divide-y divide-line">{cands.items.map((c) => <Match key={c.entryLineId} c={c} label="Rapprocher" />)}</ul>}
                 </Card>
                 {others.length > 0 && <Card title="Autres écritures non rapprochées de même sens"><ul className="divide-y divide-line">{others.map((c) => <Match key={c.entryLineId} c={c} label="Rapprocher" />)}</ul></Card>}

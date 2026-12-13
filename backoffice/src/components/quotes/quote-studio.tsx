@@ -8,6 +8,7 @@ import { ImagePicker, uploadImage } from "@/components/ui/image-upload";
 import QuoteSheet, { QuotePrintCopy, type SheetData } from "./quote-sheet";
 import { amountToPay, computeTotals, lineTotal, MOBILE_MONEY_MAX, MOBILE_MONEY_MIN, money, readiness, type PayMethod, type QDraft, type QLine } from "@/lib/quote-calc";
 import { saveQuoteDraft, sendQuote, type StudioResult } from "@/app/(admin)/quotes/actions";
+import { useNotifications } from "@/components/ui/notifications";
 
 export type Customer = { name: string; email: string; company?: string; phone?: string; attention?: string; jobTitle?: string; address?: string; subject?: string; reference?: string; message?: string; createdAt: string };
 export type HistoryItem = { id: string; subject: string; status: string; createdAt: string };
@@ -27,6 +28,7 @@ const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(/\s/g, "")
 const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" }) : "—");
 
 export default function QuoteStudio({ requestId, canWrite, customer, company, initial, sentAt: initialSent, history, suggested, pay }: Props) {
+  const { notify } = useNotifications();
   const [d, setD] = useState<QDraft>(initial);
   const [tab, setTab] = useState<Tab>("lines");
   const [sentAt, setSentAt] = useState<string | null>(initialSent);
@@ -57,6 +59,10 @@ export default function QuoteStudio({ requestId, canWrite, customer, company, in
     subtotal: t.subtotal, discountPct: d.discountPct, discountAmount: t.discountAmount, shipping: d.shipping, other: d.other, vatRate: d.vatRate, vatAmount: t.vatAmount, total: t.total, acompte: d.acompte, remaining: t.remaining, annexes: d.annexes,
   }), [d, t, customer, company, sentAt]);
   const set = <K extends keyof QDraft>(k: K, v: QDraft[K]) => { setD((p) => ({ ...p, [k]: v })); setDirty(true); setInfo(null); };
+  const feedback = (kind: "ok" | "error", text: string) => {
+    setInfo({ kind, text });
+    notify(text, kind === "ok" ? "success" : "error");
+  };
   const setLine = (i: number, patch: Partial<QLine>) => set("lines", d.lines.map((l, n) => (n === i ? { ...l, ...patch } : l)));
   const addLine = () => { set("lines", [...d.lines, { reference: "", name: "", quantity: 1, custom: true }]); setOpen(null); };
   const delLine = (i: number) => set("lines", d.lines.filter((_, n) => n !== i));
@@ -67,7 +73,7 @@ export default function QuoteStudio({ requestId, canWrite, customer, company, in
       const added: { url: string; caption?: string }[] = [];
       for (const f of Array.from(files).slice(0, 30 - d.annexes.length)) added.push({ url: await uploadImage(f), caption: f.name.replace(/\.\w+$/, "") });
       set("annexes", [...d.annexes, ...added]);
-    } catch (e) { setInfo({ kind: "error", text: e instanceof Error ? e.message : "Téléversement impossible." }); } finally { setAnnexBusy(false); }
+    } catch (e) { feedback("error", e instanceof Error ? e.message : "Téléversement impossible."); } finally { setAnnexBusy(false); }
   };
   const moveAnnex = (i: number, dir: -1 | 1) => { const a = [...d.annexes]; const j = i + dir; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; set("annexes", a); };
   const applyAll = (pct: number) => set("lines", d.lines.map((l) => ({ ...l, discountPct: pct || null })));
@@ -75,14 +81,14 @@ export default function QuoteStudio({ requestId, canWrite, customer, company, in
   const run = (fn: () => Promise<StudioResult>, after?: (r: StudioResult) => void) => start(async () => {
     try {
       const r = await fn();
-      if (r.error) setInfo({ kind: "error", text: r.error });
-      else { setInfo({ kind: "ok", text: r.ok ?? "Enregistré." }); setDirty(false); after?.(r); }
-    } catch { setInfo({ kind: "error", text: "Service indisponible ou session expirée. Réessayez." }); }
+      if (r.error) feedback("error", r.error);
+      else { feedback("ok", r.ok ?? "Enregistré."); setDirty(false); after?.(r); }
+    } catch { feedback("error", "Service indisponible ou session expirée. Réessayez."); }
   });
   const invalidRef = d.lines.some((l) => !l.reference.trim());
-  const save = () => invalidRef ? setInfo({ kind: "error", text: "Chaque ligne doit avoir une référence." }) : run(() => saveQuoteDraft(requestId, d));
+  const save = () => invalidRef ? feedback("error", "Chaque ligne doit avoir une référence.") : run(() => saveQuoteDraft(requestId, d));
   const send = () => {
-    if (invalidRef) return setInfo({ kind: "error", text: "Chaque ligne doit avoir une référence." });
+    if (invalidRef) return feedback("error", "Chaque ligne doit avoir une référence.");
     if (!window.confirm(`${sentAt ? "Renvoyer" : "Envoyer"} le devis ${d.number} de ${money(t.total)} à ${customer.name} ? Il sera visible dans son espace client.`)) return;
     run(() => sendQuote(requestId, d), (r) => setSentAt(r.sentAt ?? new Date().toISOString()));
   };
@@ -100,7 +106,7 @@ export default function QuoteStudio({ requestId, canWrite, customer, company, in
 
   const statusBadge = sentAt
     ? <span className="rounded-full bg-ok/10 px-3 py-1 text-xs font-semibold text-[#007a52]">Envoyé le {day(sentAt)}</span>
-    : <span className="rounded-full bg-action/20 px-3 py-1 text-xs font-semibold text-[#7a5a00]">Brouillon{dirty ? " · modifications non enregistrées" : ""}</span>;
+    : <span className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Brouillon{dirty ? " · modifications non enregistrées" : ""}</span>;
 
   return (
     <div data-guide="quote-studio" className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">

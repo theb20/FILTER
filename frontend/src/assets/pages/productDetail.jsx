@@ -3,7 +3,7 @@ import { useParams, useSearchParams, Link, Navigate } from "react-router-dom";
 import { ratingStats } from "../lib/productUtils.js";
 import { fetchProduct, fetchRelated, useAsync } from "../lib/catalog.js";
 import { fetchFaq, fetchProductReviews } from "../lib/content.js";
-import { productPath, useSeo, absoluteUrl } from "../lib/seo.js";
+import { productPath, useSeo, absoluteUrl, textExcerpt } from "../lib/seo.js";
 import { useI18n } from "../i18n/i18nContext.js";
 import JsonLd from "../components/JsonLd.jsx";
 import BuyBox from "../components/product/BuyBox.jsx";
@@ -17,7 +17,7 @@ const SCHEMA_AVAILABILITY = { in_stock: "https://schema.org/InStock", low_stock:
 
 // Fiche produit détaillée : galerie, prix et achat, réassurance, détails / avis / FAQ, produits associés.
 export default function ProductDetail() {
-  const { t, lang } = useI18n();
+  const { t, lang, formatPrice } = useI18n();
   const hero = useRef(null); // bloc d'achat du haut : la barre collante apparaît quand il sort de l'écran
   const [openReviews, setOpenReviews] = useState(null); // section « Avis » dépliée depuis l'en-tête de fiche
   // Adresse publique : /produit/<slug>. L'ancienne adresse /card?id=<uuid> reste lue puis redirigée.
@@ -35,8 +35,19 @@ export default function ProductDetail() {
   const name = product?.name ?? "";
 
   const canonical = product ? productPath(product) : null;
+  // Aperçu de partage (WhatsApp, Facebook, X, e-mail) : photo, prix, début de la description et une invitation à
+  // commander. Uniquement ce que la fiche affiche déjà : aucun argument inventé.
+  const priceText = product ? (product.onQuote || !(product.price > 0) ? t("price.onQuote") : t("pd.share.price", { price: formatPrice(product.price) })) : "";
+  const excerpt = product ? textExcerpt(product.description, 120) : "";
+  const shareText = product ? t("pd.share.msg", { name, price: priceText }) : "";
   useSeo(product
-    ? { title: t("meta.product", { name }), description: product.brand ? t("pd.meta.desc", { name, ref: product.reference, brand: product.brand }) : t("pd.meta.descNoBrand", { name, ref: product.reference }), path: canonical, image: product.media?.[0]?.url ?? product.image, type: "product" }
+    ? {
+        title: t("meta.product", { name }),
+        shareTitle: `${name} — ${priceText}`,
+        description: [excerpt || (product.brand ? t("pd.meta.desc", { name, ref: product.reference, brand: product.brand }) : t("pd.meta.descNoBrand", { name, ref: product.reference })), t("pd.share.cta")].join(" "),
+        path: canonical, image: product.media?.[0]?.url ?? product.image, imageAlt: name, type: "product",
+        price: product.onQuote || !(product.price > 0) ? null : { amount: product.price, currency: "XOF" },
+      }
     : { title: status === "loading" ? t("meta.products") : t("meta.notFound"), noindex: status !== "loading" });
 
   // Ancienne adresse (ou adresse par identifiant) : redirection vers l'adresse lisible définitive.
@@ -66,11 +77,11 @@ export default function ProductDetail() {
   ];
 
   return (
-    <div className="mx-auto mt-4 w-full max-w-[1180px] bg-white px-4 pb-24">
+    <div className="mt-4 w-full bg-white px-4 pb-24 sm:px-6 lg:px-8">
       <JsonLd data={[{
         "@context": "https://schema.org", "@type": "Product",
         name, sku: product.reference, url: absoluteUrl(canonical ?? "/"),
-        ...(product.description ? { description: product.description.slice(0, 5000) } : {}),
+        ...(product.description ? { description: product.description.replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1").slice(0, 5000) } : {}),
         ...(product.media?.length ? { image: product.media.map((m) => absoluteUrl(m.url)) } : product.image ? { image: [absoluteUrl(product.image)] } : {}),
         ...(product.brand ? { brand: { "@type": "Brand", name: product.brand } } : {}),
         // Offre seulement pour un prix fixe affiché (jamais pour « sur devis ») : prix hors taxes, en XOF.
@@ -84,39 +95,34 @@ export default function ProductDetail() {
           { "@type": "ListItem", position: crumbs.length + 1, name }],
       }]} />
 
-      {/* 1. Fil d'Ariane */}
-      <nav aria-label={t("prod.breadcrumb")} data-guide="product-breadcrumb" className="text-[12.5px]">
-        <ol className="flex flex-wrap items-center gap-1.5 text-gray-600">
-          {crumbs.filter(([label]) => label).map(([label, to]) => (
-            <li key={to} className="flex items-center gap-1.5">
-              <Link to={to} className="underline-offset-2 hover:text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-night">{label}</Link>
-              <span aria-hidden="true" className="text-gray-400">/</span>
-            </li>
-          ))}
-          <li aria-current="page" className="max-w-[46ch] truncate font-medium text-night">{name}</li>
-        </ol>
-      </nav>
-
-      {/* 2. En-tête pleine largeur */}
+      {/* 1. Fil d'Ariane, partage, marque, titre, repères et avis */}
       <div className="mt-3">
-        <ProductHeader product={product} stats={stats} onReviews={() => setOpenReviews({ at: Date.now() })} />
+        <ProductHeader
+          product={product}
+          stats={stats}
+          crumbs={crumbs}
+          shareUrl={absoluteUrl(canonical ?? "/")}
+          shareText={shareText}
+          onReviews={() => setOpenReviews({ at: Date.now() })}
+        />
       </div>
 
-      {/* 3. Deux colonnes : galerie à gauche, achat à droite */}
-      <div className="mt-6 grid items-start gap-8 lg:grid-cols-[58fr_42fr]">
+      {/* 3. Deux colonnes équilibrées : galerie à gauche, achat à droite */}
+      <div className="mt-6 grid items-start gap-8 lg:grid-cols-2">
         <ProductGallery product={product} />
         <section ref={hero} aria-label={t("pd.buy.aria")} className="min-w-0">
           <BuyBox product={product} />
         </section>
       </div>
 
-      {/* 4. Sections dépliables, pleine largeur */}
-      <ProductSections product={product} reviews={REVIEWS} faq={faq} openReviews={openReviews} />
+      {/* 4. Suggestions du catalogue, puis détails complets du produit */}
+      {(related.data?.length ?? 0) > 0 && (
+        <div className="mt-8">
+          <RelatedProducts products={related.data} />
+        </div>
+      )}
 
-      {/* 5. Produits associés, avant la lettre d'information */}
-      <div className="mt-8">
-        <RelatedProducts products={related.data ?? []} />
-      </div>
+      <ProductSections product={product} reviews={REVIEWS} faq={faq} openReviews={openReviews} />
 
       <StickyBuyBar product={product} watch={hero} />
     </div>

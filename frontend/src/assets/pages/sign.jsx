@@ -181,7 +181,7 @@ export default function Sign() {
                     type="email"
                     placeholder={t("auth.placeholder.email")}
                     inputMode="email"
-                    autoComplete="email"
+                    autoComplete="username"
                     autoCapitalize="none"
                     spellCheck={false}
                     required

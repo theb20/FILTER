@@ -34,6 +34,12 @@ func (f *fakeContent) ListDocuments(_ context.Context, in *contentv1.ListDocumen
 	if in.GetKind() == "faq" {
 		items = append(items, doc("faq", map[string]any{"question": map[string]any{"fr": "Quoi ?", "en": "What?"}, "answer": map[string]any{"fr": "Ça."}, "published": true}))
 	}
+	if in.GetKind() == "review" {
+		items = append(items, doc("review", map[string]any{
+			"rating": 5.0, "title": "Très bien", "text": "Avis", "author": "A", "verified": true,
+			"status": "published", "media": []any{"/v1/files/0123456789abcdef0123456789abcdef.mp4"},
+		}))
+	}
 	return &contentv1.ListDocumentsResponse{Items: items, Page: &commonv1.PageResponse{Page: 1, PageSize: 20, Total: int64(len(items)), TotalPages: 1}}, nil
 }
 
@@ -116,6 +122,10 @@ func TestVitrineContenu(t *testing.T) {
 	}
 	if rec := r.do(req{"GET", "/v1/pages/brouillon", "", nil}); rec.Code != 404 {
 		t.Fatalf("page non publiée : %d, attendu 404", rec.Code)
+	}
+	rec = r.do(req{"GET", "/v1/reviews", "", nil})
+	if rec.Code != 200 || !contains(rec.Body.String(), `"media":["/v1/files/0123456789abcdef0123456789abcdef.mp4"]`) {
+		t.Fatalf("médias d'avis non renvoyés : %d %s", rec.Code, rec.Body.String())
 	}
 	// formulaire : enregistré avec le statut « new », sans rien renvoyer
 	rec = r.do(req{"POST", "/v1/contact", `{"name":"A","email":"a@b.co","message":"Bonjour"}`, nil})

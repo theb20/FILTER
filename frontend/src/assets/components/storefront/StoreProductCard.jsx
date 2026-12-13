@@ -42,6 +42,19 @@ export function CartButton({ product }) {
   const notify = useNotify();
   const addItem = useCartStore((s) => s.addItem);
   const [done, setDone] = useState(false);
+  if (product.availability === "out_of_stock") {
+    return (
+      <button
+        type="button"
+        disabled
+        aria-label={t("cart.stock.out")}
+        title={t("cart.stock.out")}
+        className="grid h-9 w-9 shrink-0 cursor-not-allowed place-items-center rounded-full text-slate opacity-60"
+      >
+        <ShoppingCart size={18} aria-hidden="true" />
+      </button>
+    );
+  }
   if (product.onQuote) {
     return (
       <Link to="/quote" aria-label={t("price.askQuote")} title={t("price.askQuote")} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-link transition-colors hover:bg-info">
@@ -85,9 +98,11 @@ export function PriceBlock({ product, compareAt, align = "start" }) {
 /** Disponibilité réelle du produit (stock, fabrication sur commande, délai). */
 export function StockLine({ product }) {
   const { t } = useI18n();
-  const text = product.inStock ? t("stock.in") : product.availability === "made_to_order" ? t("stock.madeToOrder") : t("stock.request");
+  const text = product.availability === "out_of_stock"
+    ? t("cart.stock.out")
+    : product.inStock ? t("stock.in") : product.availability === "made_to_order" ? t("stock.madeToOrder") : t("stock.request");
   return (
-    <p className={`text-[12px] ${product.inStock ? "text-trust" : "text-slate"}`}>
+    <p className={`text-[12px] ${product.availability === "out_of_stock" ? "text-red-700" : product.inStock ? "text-trust" : "text-slate"}`}>
       {text}
       {product.leadTimeDays ? ` · ${t("stock.leadTime", { n: product.leadTimeDays })}` : ""}
     </p>

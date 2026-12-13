@@ -1,15 +1,16 @@
 # Décisions et état du contrat — phase 2 (livrable 1)
 
-Statut : **contrat partiellement validé.** Aucun code de service n'est écrit.
+Statut : **contrat partiellement validé.** L'état d'implémentation est mesuré séparément dans [IDENTITY-GATEWAY-MAPPING.md](IDENTITY-GATEWAY-MAPPING.md) §7 et ne vaut pas validation du contrat.
 
 ## 1. Périmètre de validation
 
 | Élément | Statut |
 |---|---|
-| Conventions communes (en-tête OpenAPI), `proto/common`, `proto/events` | **validé** (ajouts à revalider : voir [IDENTITY-GATEWAY-MAPPING.md](IDENTITY-GATEWAY-MAPPING.md) §5) |
-| Gateway et service `identity` (59 routes) | **soumis à validation** : [IDENTITY-GATEWAY-MAPPING.md](IDENTITY-GATEWAY-MAPPING.md) |
+| Conventions communes (en-tête OpenAPI), `proto/common`, `proto/events` | **validé** ; la §5 du mapping décrit les RPC Identity internes, pas les ajouts à revalider. Les préférences boutique restent ouvertes en §8. |
+| Gateway et service `identity` (81 opérations : 76 Identity + 5 Gateway) | **soumis à validation** : [IDENTITY-GATEWAY-MAPPING.md](IDENTITY-GATEWAY-MAPPING.md) |
 | Statuts de commande et de paiement, remboursements | **validé** : [PROPOSITION-STATUTS.md](PROPOSITION-STATUTS.md) |
-| Tous les autres services et routes (292 routes) | **brouillon** : relus route par route, avec la correspondance exacte route ↔ RPC, au début de leur phase |
+| Autres routes actuellement mappées (264 opérations) | **validées** dans le périmètre machine actuel ; la table correspondante est tenue dans `api/route-rpc-map.yaml` |
+| Opérations OpenAPI restantes (192) | **brouillon** ; à valider avec les phases de leurs services |
 
 Le statut est inscrit dans les fichiers : `x-status: draft | validated` sur chaque **tag** de `openapi.yaml` et sur les schémas validés ; `// STATUS: draft | validated` en tête de chaque `.proto`. `buf breaking` ne protège que les contrats validés (`proto/buf.yaml`).
 
@@ -17,9 +18,9 @@ Le statut est inscrit dans les fichiers : `x-status: draft | validated` sur chaq
 
 | Fichier | Contenu |
 |---|---|
-| [`../api/openapi.yaml`](../api/openapi.yaml) | OpenAPI 3.1 : 94 routes client + 257 routes d'administration, 297 schémas |
+| [`../api/openapi.yaml`](../api/openapi.yaml) | OpenAPI 3.1 : 537 opérations, 483 schémas |
 | [`../api/route-rpc-map.yaml`](../api/route-rpc-map.yaml) | Correspondance route ↔ RPC du périmètre validé |
-| [`../proto/`](../proto) | 12 services + `common` + `events` : 360 RPC |
+| [`../proto/`](../proto) | 17 services : 514 déclarations RPC, plus `common` et `events` |
 | [`../tools/`](../tools) | `check_contract.py`, `check_order_states.py`, `check_generated_go.sh` |
 | [`../Makefile`](../Makefile), [`../../.github/workflows/contract.yml`](../../.github/workflows/contract.yml) | `make contract-check` en local et en CI |
 
@@ -48,7 +49,7 @@ Le code serveur et le client du frontend sont **générés** depuis le contrat, 
 |---|---|
 | A | Module Go : `github.com/theb20/FILTER/backend/<service>` ; code généré dans `backend/pkg/gen/<service>/v1` |
 | B | Frontend dans `frontend/` (`1892fa3`) ; Docker Compose seul (pas de Kubernetes avant que la cible soit fixée) ; NATS JetStream, Meilisearch, `fulfillment` (13 services) ; mTLS plus tard |
-| C | Paiement : agrégateur **GeniusPay**, premier et seul adaptateur derrière l'abstraction `payment`. Documentation fournie par toi avant la phase 4. Remboursements via le même adaptateur |
+| C | Paiement : **CinetPay**, déjà intégré pour les devis; adaptateur de commande à ajouter derrière `payment`. Les remboursements et fonctionnalités non utilisées restent à valider avec la documentation CinetPay |
 | D | Produits industriels **génériques** : arbre de catégories libre, attributs par catégorie, facettes dérivées, références croisées optionnelles, rien ne s'appelle « filter » |
 | E | Un code promo par panier ; remises volume par produit **et** catégorie, la plus avantageuse retenue (pas d'addition) ; commande en rupture seulement pour les produits « sur commande » (erreur par ligne sinon) |
 | F | Devis → commande par le client **et** par le commercial, tous deux audités |
@@ -93,7 +94,7 @@ Toutes les valeurs sont **vides** tant que tu ne les as pas fournies (suggestion
 
 ## 8. À ma charge / à ta charge
 
-- **Toi** : documentation GeniusPay (avant la phase 4) ; avis de ton comptable sur la TVA (assiette), les mentions et la numérotation des factures et avoirs, le moment d'émission de la facture.
+- **À vérifier** : documentation CinetPay pour les remboursements et fonctions de paiement de commande ; avis de ton comptable sur la TVA (assiette), les mentions et la numérotation des factures et avoirs, le moment d'émission de la facture.
 - **Valeurs vides à fournir quand la phase concernée l'exigera** : durées de conservation, délais de paiement, validité des devis, zones et tarifs réels, seuil de livraison gratuite, entrepôts, fournisseur du taux USD, source de validation des N° TVA/SIRET, e-mail/SMS, hébergeur, fournisseur anti-spam, rôles, format du catalogue source.
 
-- **Points ouverts hors périmètre** : litiges carte (contestation d'un paiement) à traiter après réception de la documentation GeniusPay ; cas limites (paiement tardif ou en double, expéditions partielles, source unique des transitions) : voir [PROPOSITION-CAS-LIMITES.md](PROPOSITION-CAS-LIMITES.md).
+- **Points ouverts hors périmètre** : litiges carte (contestation d'un paiement) à traiter après vérification de la documentation CinetPay ; cas limites (paiement tardif ou en double, expéditions partielles, source unique des transitions) : voir [PROPOSITION-CAS-LIMITES.md](PROPOSITION-CAS-LIMITES.md).

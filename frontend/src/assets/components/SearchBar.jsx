@@ -28,6 +28,7 @@ import LineArt from "./LineArt.jsx";
  * - prefix        contenu inséré à gauche, dans la pastille blanche (sélecteur de rayon de l'en-tête)
  * - extraParams   paramètres ajoutés à l'URL de recherche (ex. { cat: "filtration" })
  * - buttonTone    "dark" pour le bouton bleu nuit de la bande de marque, dégradé du chevron sinon
+ * - flipPlaceholder  anime le placeholder des champs de recherche de l'en-tête
  */
 export default function SearchBar({
   id,
@@ -43,6 +44,7 @@ export default function SearchBar({
   prefix = null,
   extraParams = null,
   buttonTone = "brand",
+  flipPlaceholder = false,
 }) {
   const { t, lang } = useI18n();
   const navigate = useNavigate();
@@ -74,6 +76,7 @@ export default function SearchBar({
   const query = useDeferredValue(term);
   const hints = useMemo(() => (suggestions && index ? suggest(query, index) : []), [suggestions, index, query]);
   const ghost = open && active < 0 ? ghostCompletion(term, hints) : "";
+  const showFlipPlaceholder = flipPlaceholder && !term;
   const showList = suggestions && open && term.trim().length >= 2;
 
   useEffect(() => { setActive(-1); }, [query]);
@@ -136,6 +139,14 @@ export default function SearchBar({
           </div>
         )}
         <div className="relative min-w-0 flex-1">
+          {showFlipPlaceholder && (
+            <span
+              aria-hidden="true"
+              className="header-search-placeholder-flip pointer-events-none absolute inset-0 truncate px-4 py-2 text-body text-slate/70"
+            >
+              {text}
+            </span>
+          )}
           {/* Complétion grisée : affichée derrière la saisie, qui reste parfaitement lisible par-dessus. */}
           {ghost && (
             <p aria-hidden="true" className="pointer-events-none absolute inset-0 truncate px-4 py-2 text-body text-night">
@@ -151,7 +162,7 @@ export default function SearchBar({
             onChange={(e) => { setTerm(e.target.value); setOpen(true); loadIndex(); }}
             onFocus={() => { setOpen(true); loadIndex(); }}
             onKeyDown={onKeyDown}
-            placeholder={text}
+            placeholder={flipPlaceholder ? "" : text}
             autoComplete="off"
             role="combobox"
             aria-expanded={showList}

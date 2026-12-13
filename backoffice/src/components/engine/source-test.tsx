@@ -5,12 +5,14 @@ import { CircleAlert, CircleCheck, FlaskConical } from "lucide-react";
 import { btnCls, inputCls, selectCls } from "@/components/ui/ui";
 import { testSource } from "@/app/(admin)/engine/sources/actions";
 import type { SourceTestResult } from "@/lib/types";
+import { useNotifications } from "@/components/ui/notifications";
 
 const MICROS = 1_000_000;
 const fmt = (micros: number, currency: string) => `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 6 }).format(micros / MICROS)} ${currency}`;
 
 /** Essai réel de la source : un appel facturé, avec la clé lue dans l'environnement du service. */
 export default function SourceTest({ id, errorLabels }: { id: string; errorLabels: Record<string, string> }) {
+  const { notify } = useNotifications();
   const [query, setQuery] = useState("filtre hydraulique");
   // Pays facultatif : Brave n'en couvre qu'une liste (la Côte d'Ivoire n'y est pas et fait échouer l'appel en 422).
   const [country, setCountry] = useState("");
@@ -22,8 +24,18 @@ export default function SourceTest({ id, errorLabels }: { id: string; errorLabel
     setErr(""); setRes(null);
     try {
       const r = await testSource(id, query, country);
-      if (r.error) setErr(r.error); else setRes(r.result ?? null);
-    } catch { setErr("Service indisponible ou session expirée. Réessayez."); }
+      if (r.error) { setErr(r.error); notify(r.error, "error"); }
+      else {
+        const result = r.result ?? null;
+        setRes(result);
+        if (result?.ok) notify(`Appel réussi : ${result.resultCount} résultat(s), coût ${fmt(result.costMicros, result.currency)}.`, "success");
+        else notify(`Appel en échec${result?.errorKind ? ` : ${errorLabels[result.errorKind] ?? result.errorKind}` : "."}`, "error");
+      }
+    } catch {
+      const message = "Service indisponible ou session expirée. Réessayez.";
+      setErr(message);
+      notify(message, "error");
+    }
   });
 
   return (

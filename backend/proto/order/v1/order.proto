@@ -19,7 +19,7 @@ enum OrderStatus {
   ORDER_STATUS_CANCELLED = 5;
 }
 
-// Statut de paiement DE LA COMMANDE (distinct du statut d'une tentative de paiement, voir payment.IntentStatus). `AUTHORIZED` à ajouter si GeniusPay confirme l'autorisation puis capture.
+// Statut de paiement DE LA COMMANDE (distinct du statut d'une tentative de paiement, voir payment.IntentStatus). `AUTHORIZED` à ajouter si CinetPay confirme l'autorisation puis capture.
 enum PaymentStatus {
   PAYMENT_STATUS_UNSPECIFIED = 0;
   PAYMENT_STATUS_PENDING = 1;
@@ -168,6 +168,10 @@ message Order {
   optional google.protobuf.Timestamp cancelled_at = 28;
   optional InvoiceInfo invoice = 29;
   repeated StatusChange history = 30;
+  // Nombre d'articles (listes : les lignes n'y sont pas chargées).
+  int32 item_count = 31;
+  optional string customer_name = 32;
+  string zone_code = 33;
 }
 
 message CreateOrderRequest {
@@ -180,6 +184,10 @@ message CreateOrderRequest {
   optional string note = 7;
   bool accept_terms = 8;
   string idempotency_key = 9;
+  // Destinataire des e-mails de la commande : lu par le gateway dans le compte du client (identity), jamais saisi.
+  string customer_email = 10;
+  optional string customer_name = 11;
+  string locale = 12;
 }
 
 message CreateOrderResponse {

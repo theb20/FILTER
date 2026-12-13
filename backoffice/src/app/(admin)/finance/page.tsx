@@ -43,7 +43,7 @@ export default async function FinancePage() {
         action={ready && can(perms, "finance:write") ? <LinkButton href="/finance/entries/new">Saisir une écriture</LinkButton> : undefined} />
 
       {!ready && (
-        <Card title="Mise en place" description="Rien n'est préconfiguré : le plan comptable, les journaux et l'exercice sont définis par vous, avec votre expert-comptable.">
+        <Card guide="finance-setup" title="Mise en place" description="Rien n'est préconfiguré : le plan comptable, les journaux et l'exercice sont définis par vous, avec votre expert-comptable.">
           <ol className="space-y-3">
             {steps.map((s, i) => (
               <li key={s.label} className="flex items-start gap-3">
@@ -62,14 +62,14 @@ export default async function FinancePage() {
 
       {ready && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div data-guide="finance-kpis" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Écritures validées" value={posted} href="/finance/entries?status=posted" hint="immuables" />
             <StatCard label="Brouillons" value={drafts} href="/finance/entries?status=draft" hint="à valider ou supprimer" tone={drafts > 0 ? "alert" : "default"} />
             <StatCard label="Approbations en attente" value={pending} href="/finance/approvals" hint="double validation" tone={pending > 0 ? "alert" : "default"} />
             <StatCard label="Plan comptable" value={accounts.length} href="/finance/accounts" hint={`${jrn.length} journal(aux)`} />
           </div>
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
-            <Card title="Période en cours">
+            <Card guide="finance-period" title="Période en cours">
               {period && current ? (
                 <dl className="space-y-1.5 text-sm">
                   <div className="flex justify-between"><dt className="text-slate">Exercice</dt><dd className="font-medium text-night">{current.label}</dd></div>
@@ -80,7 +80,7 @@ export default async function FinancePage() {
                 <EmptyState compact title="Aucun exercice ne couvre la date du jour" hint="Ouvrez l'exercice correspondant pour saisir des écritures à cette date." />
               )}
             </Card>
-            <Card title="Contrôles" description="Ce que le système garantit, et ce qu'il vous reste à faire.">
+            <Card guide="finance-controls" title="Contrôles" description="Ce que le système garantit, et ce qu'il vous reste à faire.">
               <ul className="space-y-2 text-sm text-slate">
                 <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ok" aria-hidden />Une écriture validée ne se modifie ni ne se supprime : elle se contre-passe.</li>
                 <li className="flex gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ok" aria-hidden />{settings.fourEyesMinAmount === 0 ? "Une autre personne valide toujours chaque écriture." : `Une autre personne valide les écritures de ${fmtMoney(settings.fourEyesMinAmount, settings.baseCurrency)} et plus.`}</li>

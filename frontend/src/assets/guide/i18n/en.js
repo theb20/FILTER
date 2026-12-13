@@ -30,7 +30,7 @@ export default {
 
   "guide.home.title": "Home",
   "guide.home.summary": "Search, language, cart, product families and sectors.",
-  "guide.home.intro.title": "Welcome to FilterFinder",
+  "guide.home.intro.title": "Welcome to Expertises Services Holding",
   "guide.home.intro.text": "Find the right industrial filter in a few clicks. This one-minute tour shows where everything is. Press Esc at any time to leave.",
   "guide.home.search.title": "Search by reference",
   "guide.home.search.text": "Type a part number or a keyword and the catalogue opens on the matching products.",

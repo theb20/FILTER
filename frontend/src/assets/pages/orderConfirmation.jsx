@@ -3,7 +3,7 @@ import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, Copy, FileText, Loader2, RefreshCw } from "lucide-react";
 
 import { ORDER_FLOW, DIAL_CODE, buildPaymentRequest, moneyToNumber, orderStepIndex } from "../lib/checkout.js";
-import { fetchOrder, newIdempotencyKey, startPayment } from "../lib/orders.js";
+import { fetchOrder, fetchPayment, newIdempotencyKey, rememberPayment, rememberedPayment, startPayment } from "../lib/orders.js";
 import { usePrivatePage } from "../lib/seo.js";
 
 import { useAuth } from "../store/authStore.js";
@@ -51,6 +51,8 @@ export default function OrderConfirmation() {
   const [error, setError] = useState(null);
   const [order, setOrder] = useState(null);
   const [retrying, setRetrying] = useState(false);
+  const [bankInstructions, setBankInstructions] = useState(null);
+  const [checking, setChecking] = useState(false);
 
   usePrivatePage(t("meta.order"));
 
@@ -69,6 +71,50 @@ export default function OrderConfirmation() {
   useEffect(() => {
     if (authStatus === "authenticated") load();
   }, [authStatus, load]);
+
+  const orderId = order?.id;
+  const kind = order?.paymentMethod?.kind;
+  const awaitingPayment = Boolean(order) && order.paymentStatus !== "paid" && order.status !== "cancelled";
+
+  // Virement : les instructions (titulaire, banque, référence à rappeler) restent affichées tant que rien n'est reçu.
+  // La clé est propre à la commande : le serveur renvoie le même virement annoncé, jamais un doublon.
+  useEffect(() => {
+    if (!awaitingPayment || kind !== "bank_transfer") return undefined;
+    let live = true;
+    startPayment(buildPaymentRequest({ orderId, methodCode: order.paymentMethod.code, payerPhone: "", origin: window.location.origin }), `bank-${orderId}`)
+      .then((r) => {
+        if (!live || !r.ok) return;
+        rememberPayment(orderId, r.intent.id);
+        if (r.intent.action?.type === "instructions") setBankInstructions(r.intent.action.instructions ?? null);
+      });
+    return () => { live = false; };
+  }, [awaitingPayment, kind, orderId]); // eslint-disable-line react-hooks/exhaustive-deps -- le code du moyen suit la commande
+
+  // Retour du prestataire Mobile Money : le paiement est relu chez lui (via le serveur) quelques secondes, puis la
+  // commande, que le service de commande marque payée dès qu'il reçoit la confirmation.
+  useEffect(() => {
+    const paymentId = orderId ? rememberedPayment(orderId) : null;
+    if (!awaitingPayment || kind !== "mobile_money" || !paymentId || params.get("paiement") === "annule") return undefined;
+    let live = true;
+    const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    (async () => {
+      setChecking(true);
+      for (let attempt = 0; attempt < 8 && live; attempt += 1) {
+        const p = await fetchPayment(paymentId);
+        if (!live) return;
+        const status = p.ok ? p.intent.status : null;
+        if (status === "succeeded") {
+          const o = await fetchOrder(orderId);
+          if (live && o.ok && o.order.paymentStatus === "paid") { setOrder(o.order); break; }
+        } else if (status && status !== "requires_action" && status !== "processing") {
+          break; // échec, abandon ou expiration : le bouton de reprise reste proposé
+        }
+        await pause(3000);
+      }
+      if (live) setChecking(false);
+    })();
+    return () => { live = false; };
+  }, [awaitingPayment, kind, orderId, params]);
 
   if (authStatus === "anonymous") return <Navigate to="/sign" replace />;
 
@@ -110,8 +156,9 @@ export default function OrderConfirmation() {
     );
     setRetrying(false);
     if (!r.ok) return notify(t(`checkout.err.${r.error}`), "error", 9000);
+    rememberPayment(order.id, r.intent.id);
     if (r.intent.action?.type === "redirect" && r.intent.action.url) return window.location.assign(r.intent.action.url);
-    if (r.intent.action?.type === "instructions" && r.intent.action.instructions) return notify(r.intent.action.instructions, "info", 15000);
+    if (r.intent.action?.type === "instructions" && r.intent.action.instructions) return setBankInstructions(r.intent.action.instructions);
     notify(t("order.payment.started"), "info", 9000);
     load();
   };
@@ -165,7 +212,25 @@ export default function OrderConfirmation() {
           />
         </div>
 
-        {!paidOrFree && !cancelled && (
+        {!paidOrFree && !cancelled && order.paymentMethod.kind === "cash_on_delivery" && (
+          <p className="mt-4 rounded-[8px] border border-gray-200 bg-gray-50 p-3.5 text-[13px] text-gray-700">{t("order.payment.cod")}</p>
+        )}
+
+        {!paidOrFree && !cancelled && bankInstructions && (
+          <section className="mt-4 rounded-[8px] border border-blue-200 bg-blue-50 p-3.5" aria-labelledby="order-bank">
+            <h2 id="order-bank" className="text-[14px] font-semibold text-night">{t("order.bank.title")}</h2>
+            <p className="mt-2 whitespace-pre-line text-[13px] leading-6 text-gray-800">{bankInstructions}</p>
+            <p className="mt-2 text-[12.5px] text-gray-600">{t("order.bank.note")}</p>
+          </section>
+        )}
+
+        {checking && !paidOrFree && (
+          <p role="status" className="mt-4 inline-flex items-center gap-2 text-[13px] text-gray-600">
+            <Loader2 size={14} className="animate-spin" aria-hidden="true" /> {t("order.payment.checking")}
+          </p>
+        )}
+
+        {!paidOrFree && !cancelled && order.paymentMethod.kind !== "cash_on_delivery" && !(order.paymentMethod.kind === "bank_transfer" && bankInstructions) && (
           <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[8px] border border-gray-200 bg-gray-50 p-3.5">
             <p className="min-w-0 flex-1 text-[13px] text-gray-700">{t("order.payment.pending")}</p>
             <button type="button" onClick={retryPayment} disabled={retrying} className={`${primary} inline-flex items-center gap-2`}>

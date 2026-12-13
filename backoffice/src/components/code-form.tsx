@@ -5,9 +5,11 @@ import { inputClass } from "./auth-shell";
 import { FormError } from "./form-error";
 import { SubmitButton } from "./submit-button";
 import type { FormState } from "@/app/login/actions";
+import { useActionNotification } from "@/components/ui/notifications";
 
 export function CodeForm({ action, label }: { action: (s: FormState, f: FormData) => Promise<FormState>; label: string }) {
   const [state, run] = useActionState(action, undefined);
+  useActionNotification(state);
   return (
     <form action={run} className="space-y-4">
       <FormError message={state?.error} />

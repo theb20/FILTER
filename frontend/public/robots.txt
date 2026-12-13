@@ -1,4 +1,4 @@
-# FilterFinder — https://expertises-services-holding.com
+# Expertises Services Holding — https://expertises-services-holding.com
 # Les pages privées (compte, panier, connexion) se déclarent « noindex » elles-mêmes : elles ne sont pas bloquées ici,
 # sinon les moteurs ne pourraient pas lire cette directive. L'API (/v1/) n'est pas bloquée : les moteurs en ont besoin
 # pour afficher le contenu des pages.

@@ -19,17 +19,20 @@ import (
 	"syscall"
 	"time"
 
+	identityv1 "github.com/theb20/FILTER/backend/pkg/gen/identity/v1"
 	notificationv1 "github.com/theb20/FILTER/backend/pkg/gen/notification/v1"
 	"github.com/theb20/FILTER/backend/pkg/logx"
 	"github.com/theb20/FILTER/backend/pkg/natsbus"
 	"github.com/theb20/FILTER/backend/services/notification/internal/adapters/eventmap"
 	"github.com/theb20/FILTER/backend/services/notification/internal/adapters/grpcserver"
+	identitydirectory "github.com/theb20/FILTER/backend/services/notification/internal/adapters/identity"
 	"github.com/theb20/FILTER/backend/services/notification/internal/adapters/postgres"
 	"github.com/theb20/FILTER/backend/services/notification/internal/adapters/resend"
 	"github.com/theb20/FILTER/backend/services/notification/internal/adapters/resendhook"
 	"github.com/theb20/FILTER/backend/services/notification/internal/application"
 	"github.com/theb20/FILTER/backend/services/notification/internal/domain"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 )
@@ -133,9 +136,18 @@ func run(log *slog.Logger) error {
 	}
 	defer st.Close()
 
+	identityConn, err := grpc.NewClient(
+		getenv("IDENTITY_ADDR", "127.0.0.1:9001"),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		return fmt.Errorf("connexion gRPC identity : %w", err)
+	}
+	defer identityConn.Close()
+
 	sender, err := resend.New(resend.Sender{
 		APIKey:  os.Getenv("RESEND_API_KEY"),
-		From:    getenv("MAIL_FROM", "FilterFinder <onboarding@resend.dev>"),
+		From:    getenv("MAIL_FROM", "Expertises Services Holding <onboarding@resend.dev>"),
 		ReplyTo: os.Getenv("MAIL_REPLY_TO"),
 		BaseURL: getenv("RESEND_BASE_URL", ""),
 	})
@@ -146,7 +158,7 @@ func run(log *slog.Logger) error {
 	// Les deux bases des liens d'action viennent de la CONFIGURATION. Une base fournie par un événement serait
 	// un vecteur d'hameçonnage : le gabarit ne choisit que « site » ou « backoffice ».
 	brand := domain.Brand{
-		Name:          getenv("BRAND_NAME", "FilterFinder"),
+		Name:          getenv("BRAND_NAME", "Expertises Services Holding"),
 		BaseURL:       getenv("SITE_URL", "http://localhost:5173"),
 		BackofficeURL: getenv("BACKOFFICE_URL", "http://localhost:3100"),
 	}
@@ -156,10 +168,9 @@ func run(log *slog.Logger) error {
 		Decoder:     eventmap.Decoder{},
 		FieldNames:  eventmap.Decoder{},
 		Suppression: st,
-		// Directory reste nil tant que les services order et quote n'existent pas : les règles dont
-		// l'audience en dépend restent inertes au lieu de faire échouer la file.
-		Brand: brand,
-		Log:   log,
+		Directory:   identitydirectory.NewDirectory(identityv1.NewIdentityServiceClient(identityConn)),
+		Brand:       brand,
+		Log:         log,
 	})
 
 	// SUJETS ÉCOUTÉS. `identity.>` en fait partie depuis la bascule : le puits d'envoi du service identity a été
@@ -217,11 +228,12 @@ func run(log *slog.Logger) error {
 		log.Info("abonnement actif", "subject", subj, "durable", durable)
 	}
 
-	// FLUX SECONDAIRES : un flux par service producteur (PAYMENT : paiement des devis, service finance). Chacun est
+	// FLUX SECONDAIRES : un flux par service producteur (PAYMENT : paiements, service finance ; ORDER : commandes,
+	// service orders). Chacun est
 	// créé par son producteur et peut apparaître APRÈS le démarrage de ce service : on s'y rattache en tâche de fond,
 	// sans jamais bloquer les e-mails déjà en service. Seuls les sujets que le flux porte sont écoutés.
 	var extraMu sync.Mutex
-	for _, name := range strings.Split(getenv("NATS_EXTRA_STREAMS", "PAYMENT"), ",") {
+	for _, name := range strings.Split(getenv("NATS_EXTRA_STREAMS", "PAYMENT,ORDER"), ",") {
 		if name = strings.TrimSpace(name); name == "" || name == stream {
 			continue
 		}
@@ -229,11 +241,11 @@ func run(log *slog.Logger) error {
 			var xb *natsbus.Bus
 			for {
 				var err error
-				if xb, err = natsbus.Attach(mctx, natsURL, name); err == nil {
+				if xb, err = natsbus.Attach(ctx, natsURL, name); err == nil {
 					break
 				}
 				select {
-				case <-mctx.Done():
+				case <-ctx.Done():
 					return
 				case <-time.After(5 * time.Second):
 				}
@@ -255,7 +267,9 @@ func run(log *slog.Logger) error {
 				extraMu.Unlock()
 				log.Info("abonnement actif", "subject", subj, "stream", name, "durable", durable)
 			}
-			<-mctx.Done()
+			// Durée de vie du SERVICE, pas celle du démarrage (2 min) : sinon la connexion se fermait seule et plus
+			// aucun e-mail de commande ni de paiement ne partait passé ce délai.
+			<-ctx.Done()
 			xb.Close()
 		}(name)
 	}

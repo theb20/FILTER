@@ -1,21 +1,20 @@
 @import "tailwindcss";
 
-/* Charte Expertises Services (identique au site) — palette issue du logo :
-   fond nuit #0F1A2D et double chevron bleu ciel #76B6D4. Le backoffice reste en thème clair. */
+/* Palette claire de l'espace d'administration : neutres froids, bleu fonctionnel et ombres discrètes. */
 @theme {
   --font-sans: var(--font-roboto), system-ui, sans-serif;
-  --color-night: #0F1A2D;
-  --color-navy: #17253C;
-  --color-action: #76B6D4;
-  --color-action-dark: #5A9CBC;
-  --color-action-soft: #A9D8EE;
-  --color-link: #1B6E96;
-  --color-page: #F4F7FA;
-  --color-slate: #3A4A63;
-  --color-line: #DCE7F0;
-  --color-danger: #D7452B;
-  --color-ok: #00B67A;
-  --shadow-card: 0 1px 2px rgba(15, 26, 45, 0.06), 0 4px 16px rgba(15, 26, 45, 0.07);
+  --color-night: #1F2937;
+  --color-navy: #172033;
+  --color-action: #2563EB;
+  --color-action-dark: #1D4ED8;
+  --color-action-soft: #DBEAFE;
+  --color-link: #2563EB;
+  --color-page: #F7F8FA;
+  --color-slate: #64748B;
+  --color-line: #E2E8F0;
+  --color-danger: #DC2626;
+  --color-ok: #059669;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 :root { color-scheme: light; }
@@ -23,14 +22,14 @@
 body {
   margin: 0;
   background: var(--color-page);
-  color: #0F1A2D;
+  color: var(--color-night);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   line-height: 1.5;
 }
 
-:focus-visible { outline: 2px solid var(--color-action); outline-offset: 2px; border-radius: 4px; }
-::selection { background: rgb(118 182 212 / 0.45); }
+:focus-visible { outline: 2px solid var(--color-action); outline-offset: 2px; border-radius: 3px; }
+::selection { background: rgb(37 99 235 / 0.18); }
 html { scroll-behavior: smooth; }
 h1, h2, h3 { text-wrap: balance; }
 table { font-variant-numeric: tabular-nums; }
@@ -38,8 +37,5 @@ button:not(:disabled), summary, select { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
-/* Apparition douce du contenu à chaque page */
-@keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-main > * { animation: page-in .28s ease-out both; }
 /* Barres de défilement discrètes */
 * { scrollbar-width: thin; scrollbar-color: rgb(58 74 99 / .35) transparent; }

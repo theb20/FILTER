@@ -105,6 +105,20 @@ export function useMyImage(kind) {
 
 // ── Sécurité : appareils et historique ─────────────────────────────────────────────────────────────────────
 
+/** Catégories préférées du compte (slugs), ou null si la lecture échoue. */
+export async function fetchShopCategories() {
+  const r = await call("/me/preferences");
+  return r.ok ? r.data?.shop?.categories ?? [] : null;
+}
+
+/** Enregistre les catégories préférées ; le reste des préférences (guide) est renvoyé tel quel. */
+export async function saveShopCategories(/** @type {string[]} */ categories) {
+  const cur = await call("/me/preferences");
+  if (!cur.ok) return false;
+  const r = await call("/me/preferences", { method: "PUT", body: { guide: cur.data.guide, shop: { categories } } });
+  return r.ok;
+}
+
 export const fetchSessions = () => call("/me/sessions");
 /** @param {string} id */
 export const revokeSession = (id) => call(`/me/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });

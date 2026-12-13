@@ -481,16 +481,31 @@ routes:
   path: /admin/home-partners
   rpc: contentadmin.ListDocuments
 - method: GET
+  path: /admin/week-selections
+  rpc: contentadmin.ListDocuments
+- method: GET
   path: /admin/home-partners/{id}
+  rpc: contentadmin.GetDocument
+- method: GET
+  path: /admin/week-selections/{id}
   rpc: contentadmin.GetDocument
 - method: POST
   path: /admin/home-partners
   rpc: contentadmin.CreateDocument
+- method: POST
+  path: /admin/week-selections
+  rpc: contentadmin.CreateDocument
 - method: PUT
   path: /admin/home-partners/{id}
   rpc: contentadmin.UpdateDocument
+- method: PUT
+  path: /admin/week-selections/{id}
+  rpc: contentadmin.UpdateDocument
 - method: DELETE
   path: /admin/home-partners/{id}
+  rpc: contentadmin.DeleteDocument
+- method: DELETE
+  path: /admin/week-selections/{id}
   rpc: contentadmin.DeleteDocument
 - method: GET
   path: /admin/offers
@@ -508,21 +523,6 @@ routes:
   path: /admin/offers/{id}
   rpc: contentadmin.DeleteDocument
 - method: GET
-  path: /admin/hero-cards
-  rpc: contentadmin.ListDocuments
-- method: GET
-  path: /admin/hero-cards/{id}
-  rpc: contentadmin.GetDocument
-- method: POST
-  path: /admin/hero-cards
-  rpc: contentadmin.CreateDocument
-- method: PUT
-  path: /admin/hero-cards/{id}
-  rpc: contentadmin.UpdateDocument
-- method: DELETE
-  path: /admin/hero-cards/{id}
-  rpc: contentadmin.DeleteDocument
-- method: GET
   path: /admin/quote-responses
   rpc: contentadmin.ListDocuments
 - method: GET
@@ -536,51 +536,6 @@ routes:
   rpc: contentadmin.UpdateDocument
 - method: DELETE
   path: /admin/quote-responses/{id}
-  rpc: contentadmin.DeleteDocument
-- method: GET
-  path: /admin/hero-cards
-  rpc: contentadmin.ListDocuments
-- method: GET
-  path: /admin/hero-cards/{id}
-  rpc: contentadmin.GetDocument
-- method: POST
-  path: /admin/hero-cards
-  rpc: contentadmin.CreateDocument
-- method: PUT
-  path: /admin/hero-cards/{id}
-  rpc: contentadmin.UpdateDocument
-- method: DELETE
-  path: /admin/hero-cards/{id}
-  rpc: contentadmin.DeleteDocument
-- method: GET
-  path: /admin/home-partners
-  rpc: contentadmin.ListDocuments
-- method: GET
-  path: /admin/home-partners/{id}
-  rpc: contentadmin.GetDocument
-- method: POST
-  path: /admin/home-partners
-  rpc: contentadmin.CreateDocument
-- method: PUT
-  path: /admin/home-partners/{id}
-  rpc: contentadmin.UpdateDocument
-- method: DELETE
-  path: /admin/home-partners/{id}
-  rpc: contentadmin.DeleteDocument
-- method: GET
-  path: /admin/hero-cards
-  rpc: contentadmin.ListDocuments
-- method: GET
-  path: /admin/hero-cards/{id}
-  rpc: contentadmin.GetDocument
-- method: POST
-  path: /admin/hero-cards
-  rpc: contentadmin.CreateDocument
-- method: PUT
-  path: /admin/hero-cards/{id}
-  rpc: contentadmin.UpdateDocument
-- method: DELETE
-  path: /admin/hero-cards/{id}
   rpc: contentadmin.DeleteDocument
 - method: GET
   path: /admin/pages
@@ -787,7 +742,13 @@ routes:
   path: /home-partners
   rpc: contentadmin.ListDocuments
 - method: GET
+  path: /week-selections
+  rpc: contentadmin.ListDocuments
+- method: GET
   path: /offers
+  rpc: contentadmin.ListDocuments
+- method: GET
+  path: /best-sellers
   rpc: contentadmin.ListDocuments
 - method: GET
   path: /review-ratings
@@ -1054,6 +1015,9 @@ routes:
   path: /me/quote-requests/{id}/payments
   rpc: financeadmin.StartQuotePayment
 - method: POST
+  path: /me/quote-requests/{id}/decision
+  rpc: contentadmin.UpdateDocument
+- method: POST
   path: /me/quote-payments/{id}/check
   rpc: financeadmin.CheckQuotePayment
 - method: GET
@@ -1077,3 +1041,115 @@ routes:
 - method: POST
   path: /admin/finance/quote-payments/{id}/accounting
   rpc: financeadmin.RecordQuotePaymentAccounting
+# --- Commande directe, phase 1 (docs/PROPOSITION-COMMANDE.md, validée le 10 déc. 2026) ---
+- method: GET
+  path: /cart
+  rpc: cart.GetCart
+- method: POST
+  path: /cart/items
+  rpc: cart.AddItem
+- method: PATCH
+  path: /cart/items/{productId}
+  rpc: cart.SetQuantity
+- method: DELETE
+  path: /cart/items/{productId}
+  rpc: cart.RemoveItem
+- method: POST
+  path: /cart/items/{productId}/save-for-later
+  rpc: cart.SaveForLater
+- method: POST
+  path: /cart/merge
+  rpc: cart.MergeCart
+- method: PUT
+  path: /cart/note
+  rpc: cart.SetNote
+- method: POST
+  path: /cart/promo
+  rpc: cart.ApplyPromo
+- method: DELETE
+  path: /cart/promo
+  rpc: cart.RemovePromo
+- method: POST
+  path: /cart/quote-request
+  rpc: quote.CreateRequestFromCart
+- method: DELETE
+  path: /cart/saved/{productId}
+  rpc: cart.RemoveSaved
+- method: POST
+  path: /cart/saved/{productId}/move-to-cart
+  rpc: cart.MoveToCart
+- method: PUT
+  path: /cart/zone
+  rpc: cart.SetZone
+- method: POST
+  path: /orders
+  rpc: order.CreateOrder
+- method: GET
+  path: /orders
+  rpc: order.ListOrders
+- method: GET
+  path: /orders/{id}
+  rpc: order.GetOrder
+- method: POST
+  path: /orders/{id}/cancel
+  rpc: order.CancelOrder
+- method: GET
+  path: /orders/{id}/invoice
+  rpc: order.GetInvoice
+- method: GET
+  path: /payment-methods
+  rpc: payment.ListPaymentMethods
+- method: POST
+  path: /payments
+  rpc: payment.CreatePayment
+- method: GET
+  path: /payments/{id}
+  rpc: payment.GetPayment
+- method: GET
+  path: /admin/order-settings
+  rpc: order.GetSettings
+- method: PUT
+  path: /admin/order-settings
+  rpc: order.PutSettings
+- method: GET
+  path: /admin/orders
+  rpc: order.ListOrdersAdmin
+- method: GET
+  path: /admin/orders/{id}
+  rpc: order.GetOrder
+- method: POST
+  path: /admin/orders/{id}/notes
+  rpc: order.AddOrderNote
+- method: POST
+  path: /admin/orders/{id}/transitions
+  rpc: order.TransitionOrder
+- method: GET
+  path: /admin/payment-settings
+  rpc: payment.GetSettings
+- method: PUT
+  path: /admin/payment-settings
+  rpc: payment.PutSettings
+- method: GET
+  path: /admin/payments
+  rpc: payment.ListPayments
+- method: GET
+  path: /admin/payments/{id}
+  rpc: payment.GetPayment
+- method: POST
+  path: /admin/payments/{id}/mark-paid
+  rpc: payment.MarkPaymentPaid
+- method: GET
+  path: /admin/fulfillment-settings
+  rpc: fulfillment.GetSettings
+- method: PUT
+  path: /admin/fulfillment-settings
+  rpc: fulfillment.PutSettings
+- method: GET
+  path: /admin/stock
+  rpc: fulfillment.ListStock
+- method: POST
+  path: /admin/stock/adjustments
+  rpc: fulfillment.AdjustStock
+- method: GET
+  path: /admin/stock/movements
+  rpc: fulfillment.ListStockMovements

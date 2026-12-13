@@ -50,3 +50,25 @@ func (s *security) HandleStaffChallenge(ctx context.Context, _ api.OperationName
 func (s *security) HandleRefreshCookie(ctx context.Context, _ api.OperationName, t api.RefreshCookie) (context.Context, error) {
 	return withRefreshCookie(ctx, t.APIKey), nil
 }
+
+// HandleGuestCart transmet le jeton du panier invité (cookie `guest_token`) au handler, qui le passe au service orders.
+// Phase 1 : le site garde le panier invité dans le navigateur et le fusionne à la connexion ; ce cookie n'est pas encore
+// posé. Un jeton mal formé est refusé ici.
+func (s *security) HandleGuestCart(ctx context.Context, _ api.OperationName, t api.GuestCart) (context.Context, error) {
+	if !validGuestToken(t.APIKey) {
+		return ctx, apperr.Unauthenticated(apperr.CodeUnauthenticated, "panier invité inconnu")
+	}
+	return withGuestToken(ctx, t.APIKey), nil
+}
+
+func validGuestToken(v string) bool {
+	if len(v) < 22 || len(v) > 64 {
+		return false
+	}
+	for _, r := range v {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
+}

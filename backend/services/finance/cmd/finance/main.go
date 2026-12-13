@@ -12,6 +12,7 @@ import (
 	"time"
 
 	financev1 "github.com/theb20/FILTER/backend/pkg/gen/financeadmin/v1"
+	paymentv1 "github.com/theb20/FILTER/backend/pkg/gen/payment/v1"
 	"github.com/theb20/FILTER/backend/pkg/logx"
 	"github.com/theb20/FILTER/backend/pkg/natsbus"
 	"github.com/theb20/FILTER/backend/pkg/outbox"
@@ -116,6 +117,7 @@ func run(log *slog.Logger) error {
 	}
 	srv := grpc.NewServer()
 	financev1.RegisterFinanceAdminServiceServer(srv, &grpcserver.Server{Svc: svc})
+	paymentv1.RegisterPaymentServiceServer(srv, &grpcserver.Payments{Svc: svc}) // paiement des commandes (payment.v1)
 	hs := health.NewServer()
 	healthpb.RegisterHealthServer(srv, hs)
 	hs.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)

@@ -25,12 +25,14 @@ export default async function YearPage({ params, searchParams }: { params: Promi
             <td className="px-4 py-3 text-night">{dateFr(p.endDate)}</td>
             <td className="px-4 py-3">{p.status === "open" ? <Badge tone="ok">Ouverte</Badge> : <Badge tone="off">Clôturée</Badge>}</td>
             <td className="px-4 py-3">
-              {canClose && p.status === "open" && <ActionButton action={closePeriod.bind(null, y.id, p.id)} label="Clôturer" variant="ghost" confirm={`Clôturer la période ${p.startDate} → ${p.endDate} ? Plus aucune écriture ne pourra y être saisie.`} />}
-              {canClose && p.status === "closed" && (
-                <ActionForm action={requestReopen.bind(null, y.id, p.id)} submit="Demander la réouverture" className="flex flex-wrap items-start gap-2">
-                  <input name="reason" required minLength={5} maxLength={500} placeholder="Motif de la réouverture" aria-label="Motif de la réouverture" className={`${inputCls} mt-0 w-64`} />
-                </ActionForm>
-              )}
+              <div data-guide="period-actions">
+                {canClose && p.status === "open" && <ActionButton action={closePeriod.bind(null, y.id, p.id)} label="Clôturer" variant="ghost" confirm={`Clôturer la période ${p.startDate} → ${p.endDate} ? Plus aucune écriture ne pourra y être saisie.`} />}
+                {canClose && p.status === "closed" && (
+                  <ActionForm action={requestReopen.bind(null, y.id, p.id)} submit="Demander la réouverture" className="flex flex-wrap items-start gap-2">
+                    <input name="reason" required minLength={5} maxLength={500} placeholder="Motif de la réouverture" aria-label="Motif de la réouverture" className={`${inputCls} mt-0 w-64`} />
+                  </ActionForm>
+                )}
+              </div>
             </td>
           </tr>
         ))}

@@ -82,6 +82,10 @@ message PaymentIntent {
   optional string provider = 10;
   optional string provider_reference = 11;
   optional string failure_reason = 12;
+  optional string order_number = 13;
+  optional string user_id = 14;
+  optional string payer_phone_e164 = 15;
+  optional google.protobuf.Timestamp paid_at = 16;
 }
 
 message GetPaymentWindowRequest {
@@ -101,6 +105,13 @@ message CreatePaymentRequest {
   optional string payer_phone_e164 = 6;
   string idempotency_key = 7;
   string user_id = 8;
+  // Lus par le gateway dans la commande (service orders) : référence visible et destinataire.
+  string order_number = 9;
+  string customer_email = 10;
+  optional string customer_name = 11;
+  string locale = 12;
+  // Fin de la fenêtre de paiement de la commande (prépaiements).
+  optional google.protobuf.Timestamp expires_at = 13;
 }
 
 message CreatePaymentResponse {
@@ -257,7 +268,7 @@ message PutCreditTermsResponse {
   CreditTerms terms = 1;
 }
 
-// Abstraction multi-prestataires (premier et seul adaptateur au lancement : GeniusPay), tentatives de paiement, webhooks, remboursements, rapprochement manuel.
+// Abstraction multi-prestataires (premier et seul adaptateur au lancement : CinetPay), tentatives de paiement, webhooks, remboursements, rapprochement manuel.
 service PaymentService {
   // Seulement les moyens RÉELLEMENT activés (prestataire + réglages). `deferred_invoice` : entreprise validée avec conditions de crédit renseignées ; `cash_on_delivery` : montant et zone dans les garde-fous. Les deux sont DÉSACTIVÉS au lancement.
   rpc ListPaymentMethods(ListPaymentMethodsRequest) returns (ListPaymentMethodsResponse);

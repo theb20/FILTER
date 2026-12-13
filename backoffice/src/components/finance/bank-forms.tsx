@@ -5,6 +5,7 @@ import { btnCls, btnGhostCls, inputCls, Notice } from "@/components/ui/ui";
 import { toInput } from "@/lib/money";
 import type { FinAccount, FinBankAccount } from "@/lib/types";
 import { importStatement } from "@/app/(admin)/finance/actions";
+import { useActionNotification } from "@/components/ui/notifications";
 
 export function BankFields({ accounts, currency, value }: { accounts: FinAccount[]; currency: string; value?: FinBankAccount }) {
   return (
@@ -32,6 +33,7 @@ export function BankFields({ accounts, currency, value }: { accounts: FinAccount
 /** Import d'un relevé : fichier CSV, « Simuler » d'abord, puis « Importer » (tout ou rien). */
 export function StatementImportForm({ accountId, currency }: { accountId: string; currency: string }) {
   const [state, run, pending] = useActionState(importStatement.bind(null, accountId, currency), undefined);
+  useActionNotification(state);
   const go = (mode: "simulate" | "import") => (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     const form = e.currentTarget.form;

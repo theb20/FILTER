@@ -1,155 +1,370 @@
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUp, BadgeCheck, FileText, Headphones, Mail, MapPin, Phone, Search, Wallet } from "lucide-react";
-import { FaFacebookF, FaLinkedinIn, FaWhatsapp, FaYoutube } from "react-icons/fa";
+import { ChevronDown, ChevronRight, Globe, Mail, MessageCircle, Monitor, Phone, Smartphone } from "lucide-react";
+import { FaFacebookF, FaLinkedinIn, FaYoutube } from "react-icons/fa";
+import Logo from "../components/Logo.jsx";
 import GuideFooterToggle from "../guide/GuideFooterToggle.jsx";
-import Logo from "./Logo.jsx";
-import Todo from "./Todo.jsx";
-import PaymentMethods from "./PaymentMethods.jsx";
+import { LANGUAGES } from "../i18n/I18nProvider.jsx";
 import { useI18n } from "../i18n/i18nContext.js";
+import { useNotify } from "../configurations/notificationContext.js";
+import { sendForm } from "../lib/forms.js";
 import { useSite } from "../store/siteStore.js";
 import { useAuth } from "../store/authStore.js";
-import { fetchCategories, useAsync } from "../lib/catalog.js";
+import { useDeliveryLocationStore } from "../store/deliveryLocationStore.js";
 
-const PERKS = [
-  { Icon: Search, key: "search" },
-  { Icon: FileText, key: "quote" },
-  { Icon: Wallet, key: "pay" },
-  { Icon: Headphones, key: "help" },
+const payments = [
+  { label: "/img/payments/cb.png", name: "Carte bancaire", className: "bg-transparent" },
+  { label: "/img/payments/moov.png", name: "Moov Money", className: "bg-transparent" },
+  { label: "/img/payments/mtn.png", name: "MTN MoMo", className: "bg-transparent" },
+  { label: "/img/payments/orange.png", name: "Orange Money", className: "bg-transparent" },
+  { label: "/img/payments/wave.png", name: "Wave", className: "bg-transparent" },
 ];
 
-// Colonne du pied de page : accordéon sur mobile (details), colonne fixe sur ordinateur.
-function Column({ title, children, className = "" }) {
+const CURRENCY_SYMBOL = { XOF: "F CFA", EUR: "€" };
+const selectCls = "flex h-[40px] items-center gap-2 rounded-[5px] border border-[#c9cbd1] bg-transparent px-3 text-[14px] font-medium transition-colors hover:border-[#9a9ca3] hover:bg-white sm:h-[46px] sm:px-4 sm:text-[16px]";
+
+// Drapeau ivoirien en SVG : l'emoji s'affiche mal (ou pas du tout) selon les systèmes.
+function FlagCI() {
   return (
-    <details className={`group border-b border-white/10 py-3 md:border-0 md:py-0 md:[&>summary]:pointer-events-none ${className}`} open>
-      <summary className="flex cursor-pointer list-none items-center justify-between text-[13px] font-bold uppercase tracking-[0.14em] text-action md:cursor-default">
-        {title}
-        <span className="text-xl leading-none text-white transition-transform group-open:rotate-45 md:hidden" aria-hidden="true">+</span>
-      </summary>
-      <div className="mt-4">{children}</div>
-    </details>
+    <svg viewBox="0 0 3 2" width="22" height="15" aria-hidden="true" className="shrink-0 rounded-[2px] ring-1 ring-black/10">
+      <rect width="1" height="2" fill="#F77F00" /><rect x="1" width="1" height="2" fill="#fff" /><rect x="2" width="1" height="2" fill="#009E60" />
+    </svg>
+  );
+}
+const openCookieSettings = () => window.dispatchEvent(new Event("ff:cookie-settings"));
+
+// Menu déroulant des sélecteurs de la barre supérieure : se ferme au clic extérieur et sur Échap.
+function Dropdown({ button, label, children }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" aria-haspopup="true" aria-expanded={open} aria-controls={id} aria-label={label} onClick={() => setOpen((v) => !v)} className={selectCls}>
+        {button}
+      </button>
+      {open && (
+        <div id={id} className="absolute left-0 top-full z-[1100] sm:left-auto sm:right-0 mt-2 min-w-full rounded-[5px] bg-white py-1 text-[15px] shadow-lg ring-1 ring-black/10">
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </div>
   );
 }
 
-const linkCls = "text-[14.5px] text-white/75 transition-colors hover:text-white hover:underline";
-
-function LinkList({ items }) {
+function Option({ selected, onClick, children }) {
   return (
-    <ul className="space-y-2.5">
-      {items.map(([to, label]) => (
-        <li key={to + label}><Link to={to} className={linkCls}>{label}</Link></li>
-      ))}
-    </ul>
+    <button type="button" role="option" aria-selected={selected} onClick={onClick}
+      className={`block w-full whitespace-nowrap px-4 py-2 text-left hover:bg-[#f5f6fa] ${selected ? "font-semibold" : ""}`}>
+      {children}
+    </button>
+  );
+}
+
+// Lieu de livraison : le même que « Choisir une adresse » du header (prérempli à la commande).
+function DeliveryForm({ close }) {
+  const { t } = useI18n();
+  const location = useDeliveryLocationStore((s) => s.location);
+  const save = useDeliveryLocationStore((s) => s.setLocation);
+  const [city, setCity] = useState(location.city);
+  const [postalCode, setPostalCode] = useState(location.postalCode);
+  const [error, setError] = useState("");
+  const submit = (e) => {
+    e.preventDefault();
+    if (!city.trim() && !postalCode.trim()) return setError(t("header.delivery.error"));
+    save(city, postalCode);
+    close();
+  };
+  const field = "mt-1 h-[40px] w-full rounded-[5px] border border-[#c9cbd1] px-3 text-[15px] outline-none focus:ring-2 focus:ring-night/30";
+  return (
+    <form onSubmit={submit} className="w-[300px] space-y-3 p-4">
+      <p className="font-bold">{t("header.delivery.title")}</p>
+      <p className="text-[13px] text-[#55565c]">{t("header.delivery.help")}</p>
+      <label className="block text-[13px] font-medium">{t("checkout.addr.city")}<input value={city} onChange={(e) => setCity(e.target.value)} className={field} /></label>
+      <label className="block text-[13px] font-medium">{t("checkout.addr.postalCode")}<input value={postalCode} onChange={(e) => setPostalCode(e.target.value)} className={field} /></label>
+      {error && <p role="alert" className="text-[13px] text-red-600">{error}</p>}
+      <button type="submit" className="h-[40px] w-full rounded-[5px] bg-black text-[14px] font-semibold text-white hover:bg-[#292929]">{t("profile.form.save")}</button>
+    </form>
+  );
+}
+
+// Installation de l'application web : invite native du navigateur si disponible, sinon la marche à suivre.
+function useInstallPrompt() {
+  const [prompt, setPrompt] = useState(null);
+  const [installed, setInstalled] = useState(false);
+  useEffect(() => {
+    if (window.matchMedia?.("(display-mode: standalone)").matches) setInstalled(true);
+    const onPrompt = (e) => { e.preventDefault(); setPrompt(e); };
+    const onInstalled = () => { setInstalled(true); setPrompt(null); };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+  const install = async () => {
+    if (!prompt) return false;
+    prompt.prompt();
+    const { outcome } = await prompt.userChoice;
+    if (outcome === "accepted") setInstalled(true);
+    setPrompt(null);
+    return true;
+  };
+  return { installed, install };
+}
+
+function StoreBadge({ store, Icon, onClick }) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-[42px] min-w-[136px] items-center gap-2.5 rounded-[7px] bg-black px-3.5 text-left text-white transition-colors hover:bg-[#292929]"
+      aria-label={`${t("footer.app.on")} ${store}`}
+    >
+      <Icon size={22} strokeWidth={1.7} aria-hidden="true" />
+      <span className="flex flex-col leading-[1.05]">
+        <span className="text-[9px] uppercase tracking-wide text-white/80">{t("footer.app.on")}</span>
+        <span className="whitespace-nowrap text-[16px] font-semibold">{store}</span>
+      </span>
+    </button>
+  );
+}
+
+function NewsletterForm() {
+  const { t, lang } = useI18n();
+  const notify = useNotify();
+  const [email, setEmail] = useState("");
+  const [sending, setSending] = useState(false);
+  const submit = async (event) => {
+    event.preventDefault();
+    setSending(true);
+    const r = await sendForm("/newsletter/subscribe", { email, locale: lang });
+    setSending(false);
+    if (!r.ok) return notify(t(`form.err.${r.error}`), "error");
+    notify(t("newsletter.thanks"), "success");
+    setEmail("");
+  };
+  return (
+    <form className="mt-4 flex max-w-[460px] flex-wrap gap-3" onSubmit={submit}>
+      <input
+        type="email"
+        required
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        placeholder={t("footer.nl.placeholder")}
+        aria-label={t("newsletter.email")}
+        className="h-[42px] min-w-0 flex-1 basis-[220px] rounded-[5px] border-0 bg-[#e8e8f0] px-4 text-[16px] outline-none placeholder:text-[#85858d] focus:bg-white focus:ring-2 focus:ring-night/25"
+      />
+      <button type="submit" disabled={sending} className="h-[42px] min-w-[130px] flex-1 rounded-[5px] bg-black px-6 sm:flex-none text-[14px] font-semibold text-white hover:bg-[#292929] disabled:opacity-60">
+        {t("newsletter.subscribe")}
+      </button>
+    </form>
   );
 }
 
 export default function Footer() {
-  const { t, lang } = useI18n();
+  const { t, lang, setLang, currency, setCurrency, currencies } = useI18n();
   const SITE = useSite();
   const user = useAuth((a) => a.user);
-  const categories = (useAsync(() => fetchCategories().catch(() => []), [lang]).data ?? []).slice(0, 6);
+  const destination = useDeliveryLocationStore((s) => s.location);
+  const { installed, install } = useInstallPrompt();
+  const [installHelp, setInstallHelp] = useState(false);
+  const onInstall = async () => { if (!(await install())) setInstallHelp(true); };
+
   const wa = SITE.phone ? `https://wa.me/${SITE.phone.replace(/\D/g, "")}` : "";
-  const socials = [
-    ["LinkedIn", FaLinkedinIn, SITE.linkedinUrl], ["Facebook", FaFacebookF, SITE.facebookUrl],
-    ["YouTube", FaYoutube, SITE.youtubeUrl], ["WhatsApp", FaWhatsapp, wa],
-  ].filter(([, , href]) => href);
   const legalIds = [[t("quote.p.rccm"), SITE.rccm], [t("quote.p.tax"), SITE.taxNumber], [t("quote.p.capital"), SITE.capital]].filter(([, v]) => v);
+  const place = destination.city || destination.postalCode;
+  const socials = [["LinkedIn", FaLinkedinIn, SITE.linkedinUrl], ["Facebook", FaFacebookF, SITE.facebookUrl], ["YouTube", FaYoutube, SITE.youtubeUrl]].filter(([, , href]) => href);
+
+  // [libellé, lien interne | lien externe | action, icône facultative]
+  const columns = [
+    {
+      title: t("footer.col.about"),
+      links: [
+        [t("nav.contact"), "/contact"],
+        [t("info.about"), "/about"],
+        [t("nav.blog"), "/blog"],
+        [t("nav.brands"), "/brands"],
+        [t("footer.allProducts"), "/category"],
+      ],
+    },
+    {
+      title: t("footer.col.policies"),
+      links: [
+        [t("footer.cookiePolicy"), openCookieSettings],
+        [t("footer.terms"), "/terms"],
+        [t("footer.privacy"), "/privacy"],
+        [t("footer.refund"), "/refund"],
+      ],
+    },
+    {
+      title: t("footer.col.help"),
+      links: [
+        ...(SITE.phone ? [[SITE.phone, `tel:${SITE.phone.replace(/\s/g, "")}`, Phone]] : []),
+        ...(SITE.email ? [[SITE.email.replace("@", "@\u200b"), `mailto:${SITE.email}`, Mail]] : []),
+        ...(wa ? [[t("footer.whatsapp"), wa, MessageCircle]] : []),
+        [t("footer.helpCenter"), "/contact", ChevronRight],
+      ],
+      socials,
+    },
+    {
+      title: t("footer.col.services"),
+      links: [
+        [t("footer.quote"), "/quote"],
+        [t("footer.perk.search.t"), "/category"],
+        [t("nav.cart"), "/basket"],
+        ...(user
+          ? [[t("nav.myAccount"), "/profil"], [t("account.menu.drafts"), "/profil#devis"]]
+          : [[t("nav.signin"), "/sign"], [t("footer.signup"), "/sign"]]),
+      ],
+    },
+  ];
+
+  const linkCls = "inline-flex items-start gap-2 text-[14px] sm:text-[15px] leading-[1.45] text-[#171717] transition-colors hover:text-black hover:underline";
+  const renderLink = (label, target, Icon) => {
+    const body = <>{Icon && <Icon size={16} strokeWidth={1.8} className="mt-[3px] shrink-0 text-[#62636a]" aria-hidden="true" />}<span className="break-words">{label}</span></>;
+    if (typeof target === "function") return <button type="button" onClick={target} className={`${linkCls} text-left`}>{body}</button>;
+    if (/^(https?:|tel:|mailto:)/.test(target)) {
+      const external = target.startsWith("http");
+      return <a href={target} className={linkCls} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{body}</a>;
+    }
+    return <Link to={target} className={linkCls}>{body}</Link>;
+  };
 
   return (
-    <footer className="mx-2.5 my-2.5 overflow-hidden rounded-[6px] bg-night text-white">
-      {/* Bandeau d'appel à l'action */}
-      <div className="relative overflow-hidden border-b border-white/10 bg-gradient-to-r from-navy via-night to-navy">
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-5 px-6 py-8 lg:px-10">
-          <div className="max-w-xl">
-            <p className="text-[24px] font-bold leading-tight sm:text-[28px]">{t("footer.cta.title")}</p>
-            <p className="mt-1.5 text-white/75">{t("footer.cta.text")}</p>
+    <footer className="w-full bg-[#f5f6fa] text-[#171717]">
+      <div className="mx-auto max-w-[1632px] px-5 sm:px-8">
+        {/* Barre supérieure */}
+        <div className="flex min-h-[89px] flex-wrap items-center justify-between gap-5 border-b border-[#e1e2e7] py-5">
+          <div className="flex items-center gap-5">
+            <Logo tone="dark" />
+            <span className="hidden border-l border-[#d5d7dd] pl-5 text-[15px] text-[#55565c] md:inline">{t("footer.tagline")}</span>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Link to="/quote" className="inline-flex items-center gap-2 rounded-[8px] btn-brand px-6 py-3 font-bold text-night ">{t("footer.quote")} <span aria-hidden="true">→</span></Link>
-            <Link to="/contact" className="inline-flex items-center gap-2 rounded-[8px] border border-white/30 px-6 py-3 font-medium transition-colors hover:bg-white/10">{t("nav.contact")}</Link>
+
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <Dropdown label={t("lang.label")} button={<><Globe size={17} strokeWidth={1.8} aria-hidden="true" /> {t(`lang.${lang}`)} - {lang.toUpperCase()} <ChevronDown size={16} className="text-[#62636a]" aria-hidden="true" /></>}>
+              {(close) => (
+                <div role="listbox" aria-label={t("lang.label")}>
+                  {LANGUAGES.map(({ code, label }) => (
+                    <Option key={code} selected={code === lang} onClick={() => { setLang(code); close(); }}>{label} - {code.toUpperCase()}</Option>
+                  ))}
+                </div>
+              )}
+            </Dropdown>
+            <Dropdown label={t("currency.label")} button={<>{CURRENCY_SYMBOL[currency]}-{currency}-{t(`footer.cur.${currency}`)} <ChevronDown size={16} className="text-[#62636a]" aria-hidden="true" /></>}>
+              {(close) => (
+                <div role="listbox" aria-label={t("currency.label")}>
+                  {currencies.map((c) => (
+                    <Option key={c} selected={c === currency} onClick={() => { setCurrency(c); close(); }}>{CURRENCY_SYMBOL[c]}-{c}-{t(`footer.cur.${c}`)}</Option>
+                  ))}
+                </div>
+              )}
+            </Dropdown>
+            <Dropdown label={t("header.delivery.title")} button={<><FlagCI /> {t("footer.country")}{place ? ` · ${place}` : ""} <ChevronDown size={16} className="text-[#62636a]" aria-hidden="true" /></>}>
+              {(close) => <DeliveryForm close={close} />}
+            </Dropdown>
           </div>
         </div>
-      </div>
 
-      {/* Atouts */}
-      <ul className="mx-auto grid max-w-[1500px] gap-px border-b border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
-        {PERKS.map(({ Icon, key }) => (
-          <li key={key} className="flex items-start gap-3.5 bg-night px-6 py-5 lg:px-8">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-action"><Icon size={20} aria-hidden="true" /></span>
-            <span><strong className="block text-[15px]">{t(`footer.perk.${key}.t`)}</strong><span className="text-[13.5px] text-white/65">{t(`footer.perk.${key}.d`)}</span></span>
-          </li>
-        ))}
-      </ul>
+        {/* Newsletter et application */}
+        <div className="grid gap-8 border-b border-[#e1e2e7] py-8 sm:py-9 lg:grid-cols-2 lg:gap-0">
+          <section className="flex items-center gap-6 sm:gap-8 lg:border-r lg:border-[#e1e2e7] lg:pr-10">
+            <img
+              src="/colis.png"
+              alt=""
+              className="hidden h-[100px] w-[145px] shrink-0 object-contain sm:block lg:hidden xl:block"
+            />
+            <div className="min-w-0">
+              <h2 className="mb-2 text-[18px] font-bold">{t("footer.nl.title")}</h2>
+              <p className="max-w-[470px] text-[15px] leading-[1.55] text-[#55565c] sm:text-[16px]">{t("footer.nl.text")}</p>
+              <NewsletterForm />
+            </div>
+          </section>
 
-      {/* Colonnes */}
-      <div className="mx-auto grid max-w-[1500px] gap-x-10 gap-y-2 px-6 py-12 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1.3fr] lg:px-10">
-        <div className="md:col-span-2 lg:col-span-1">
-          <Logo />
-          <p className="mt-4 max-w-xs text-[14.5px] leading-relaxed text-white/70">{t("footer.about")}</p>
-          {socials.length > 0 ? (
-            <ul className="mt-5 flex gap-2.5" aria-label={t("footer.follow")}>
-              {socials.map(([label, Icon, href]) => (
-                <li key={label}>
-                  <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-action hover:text-night"><Icon size={16} aria-hidden="true" /></a>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-5 text-sm"><Todo>{t("todo.linkedin")}</Todo></p>
-          )}
+          <section id="app" className="flex scroll-mt-24 items-center gap-6 border-t border-[#e1e2e7] pt-8 sm:gap-8 lg:border-t-0 lg:pl-10 lg:pt-0">
+            <img
+              src="/img/logo/lt.png"
+              alt=""
+              className="hidden h-[100px] w-[145px] shrink-0 object-contain sm:block lg:hidden xl:block"
+            />
+            <div className="min-w-0">
+              <h2 className="mb-2 text-[18px] font-bold">{t("footer.app.download")}</h2>
+              <p className="max-w-[470px] text-[15px] leading-[1.55] text-[#55565c] sm:text-[16px]">{t("footer.app.text")}</p>
+              {installed ? (
+                <p className="mt-4 text-[14px] font-semibold">{t("footer.app.installed")}</p>
+              ) : (
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <StoreBadge store={t("footer.app.pc")} Icon={Monitor} onClick={onInstall} />
+                  <StoreBadge store={t("footer.app.phone")} Icon={Smartphone} onClick={onInstall} />
+                </div>
+              )}
+              {installHelp && !installed && <p role="status" className="mt-3 max-w-[470px] text-[13px] text-[#55565c]">{t("footer.app.manual")}</p>}
+            </div>
+          </section>
         </div>
 
-        <Column title={t("footer.shop")}>
-          <LinkList items={[["/category", t("footer.allProducts")], ...categories.map((c) => [`/category?cat=${c.slug}`, c.name]), ["/brands", t("nav.brands")]]} />
-        </Column>
+        {/* Liens de navigation */}
+        <div className="grid grid-cols-2 gap-x-6 gap-y-9 py-9 md:grid-cols-4 md:gap-x-12">
+          {columns.map((column) => (
+            <section key={column.title} className="min-w-0">
+              <h3 className="mb-4 text-[17px] font-bold">{column.title}</h3>
+              <ul className="space-y-3.5">
+                {column.links.map(([label, target, Icon]) => (
+                  <li key={label}>{renderLink(label, target, Icon)}</li>
+                ))}
+              </ul>
+              {column.socials?.length > 0 && (
+                <ul className="mt-5 flex gap-2.5" aria-label={t("footer.follow")}>
+                  {column.socials.map(([label, Icon, href]) => (
+                    <li key={label}>
+                      <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="flex h-9 w-9 items-center justify-center rounded-full border border-[#c9cbd1] text-[#171717] transition-colors hover:border-black hover:bg-black hover:text-white"><Icon size={14} aria-hidden="true" /></a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+        </div>
 
-        <Column title={t("footer.resources")}>
-          <LinkList items={[["/about", t("info.about")], ["/blog", t("nav.blog")], ["/quote", t("footer.quote")], ["/contact", t("nav.contact")], ["/basket", t("nav.cart")]]} />
-        </Column>
+        {/* Moyens de paiement */}
+        <div className="flex flex-wrap items-center justify-center gap-3 border-y border-[#e1e2e7] py-6">
+          <span className="w-full text-center text-[15px] font-semibold text-[#62636a] sm:mr-2 sm:w-auto">{t("footer.accept")}</span>
+          {payments.map((payment) => (
+            <span
+              key={payment.label}
+              className={`flex h-[30px] w-[48px] items-center justify-center rounded-[4px] ${payment.className}`}
+            >
+              <img src={payment.label} alt={payment.name} title={payment.name} className="h-full w-full object-contain" />
+            </span>
+          ))}
+        </div>
 
-        <Column title={t("footer.account")}>
-          <LinkList items={user
-            ? [["/profil", t("nav.myAccount")], ["/profil#devis", t("account.menu.drafts")], ["/basket", t("nav.cart")]]
-            : [["/sign", t("nav.signin")], ["/sign", t("footer.signup")], ["/reset", t("auth.forgot")]]} />
-          <h3 className="mb-3 mt-7 text-[13px] font-bold uppercase tracking-[0.14em] text-action">{t("footer.legal")}</h3>
-          <LinkList items={[["/terms", t("footer.terms")], ["/privacy", t("footer.privacy")], ["/refund", t("footer.refund")]]} />
-        </Column>
-
-        <Column title={t("footer.contactUs")}>
-          <address className="space-y-3.5 text-[14.5px] not-italic text-white/80">
-            <p className="flex gap-3"><MapPin size={17} className="mt-0.5 shrink-0 text-action" aria-hidden="true" /><span>{SITE.address || <Todo>{t("todo.address")}</Todo>}</span></p>
-            <p className="flex gap-3"><Phone size={17} className="mt-0.5 shrink-0 text-action" aria-hidden="true" />{SITE.phone ? <a href={`tel:${SITE.phone.replace(/\s/g, "")}`} className="hover:underline">{SITE.phone}</a> : <Todo>{t("todo.phone")}</Todo>}</p>
-            <p className="flex gap-3"><Mail size={17} className="mt-0.5 shrink-0 text-action" aria-hidden="true" />{SITE.email ? <a href={`mailto:${SITE.email}`} className="break-all hover:underline">{SITE.email}</a> : <Todo>{t("todo.email")}</Todo>}</p>
-          </address>
-          {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-[8px] bg-[#25D366] px-4 py-2.5 text-sm font-bold text-black hover:brightness-95"><FaWhatsapp size={17} aria-hidden="true" /> {t("footer.whatsapp")}</a>}
-        </Column>
-      </div>
-
-      {/* Paiements et mentions */}
-      <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-5 px-6 py-6 lg:px-10">
-          <div className="flex flex-wrap items-center gap-4">
-            <p className="flex items-center gap-2 text-sm text-white/70"><BadgeCheck size={16} className="text-action" aria-hidden="true" /> {t("footer.accept")}</p>
-            <PaymentMethods />
+        {/* Mentions légales */}
+        <div className="space-y-2 py-5 text-center text-[12px] text-[#777880]">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <span>{t("footer.allRights", { year: new Date().getFullYear(), name: SITE.name })}</span>
+            <Link to={user ? "/profil" : "/sign"} className="underline underline-offset-2 hover:text-[#171717]">{t("footer.custom")}</Link>
+            <button type="button" onClick={openCookieSettings} className="underline underline-offset-2 hover:text-[#171717]">{t("footer.cookies")}</button>
+            <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="underline underline-offset-2 hover:text-[#171717]">{t("footer.backTop")}</button>
           </div>
-          {legalIds.length > 0 && (
-            <p className="max-w-xl text-xs leading-relaxed text-white/50">{legalIds.map(([k, v]) => `${k} : ${v}`).join(" · ")}</p>
-          )}
+          {legalIds.length > 0 && <p className="text-[11.5px] text-[#8b8c93]">{legalIds.map(([k, v]) => `${k} : ${v}`).join(" · ")}</p>}
+          <GuideFooterToggle />
         </div>
-      </div>
-
-      <div className="border-t border-white/10 bg-black/20">
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3 px-6 py-4 text-[13px] text-white/60 lg:px-10">
-          <p>{t("footer.rights", { year: new Date().getFullYear(), name: SITE.name, publisher: SITE.publisher })}</p>
-          <nav aria-label={t("footer.legal")} className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <Link to="/terms" className="hover:text-white hover:underline">{t("footer.terms")}</Link>
-            <Link to="/privacy" className="hover:text-white hover:underline">{t("footer.privacy")}</Link>
-            <Link to="/refund" className="hover:text-white hover:underline">{t("footer.refund")}</Link>
-            <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-3 py-1.5 text-white/80 hover:bg-white/10 hover:text-white">
-              <ArrowUp size={14} aria-hidden="true" /> {t("footer.backTop")}
-            </button>
-          </nav>
-        </div>
-        <div className="pb-3 text-center"><GuideFooterToggle /></div>
       </div>
     </footer>
   );

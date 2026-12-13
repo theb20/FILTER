@@ -4,6 +4,8 @@ package application
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -70,6 +72,19 @@ func WithMessageID(ctx context.Context, id string) context.Context {
 func MessageID(ctx context.Context) string {
 	s, _ := ctx.Value(msgIDKey{}).(string)
 	return s
+}
+
+// WithDeliveryID derives a stable idempotency key for one recipient and template of an event.
+// One event can legitimately produce several emails (for example the customer receipt and a staff alert).
+func WithDeliveryID(ctx context.Context, template, email string) context.Context {
+	eventID := MessageID(ctx)
+	if eventID == "" {
+		return ctx
+	}
+	sum := sha256.Sum256([]byte(strings.Join([]string{
+		eventID, template, strings.ToLower(strings.TrimSpace(email)),
+	}, "\x00")))
+	return context.WithValue(ctx, msgIDKey{}, "ff-notification-"+hex.EncodeToString(sum[:]))
 }
 
 // Decoder transforme la charge utile d'un événement en champs texte, nommés comme dans le contrat
@@ -175,7 +190,8 @@ func (e *Engine) sendOne(ctx context.Context, r domain.Rule, subject string, fie
 		}
 	}
 	locale := domain.NormalizeLocale(to.Locale)
-	tpl, err := e.Templates.Get(ctx, templateKey(r, fields), locale)
+	key := templateKey(r, fields)
+	tpl, err := e.Templates.Get(ctx, key, locale)
 	switch {
 	case errors.Is(err, ErrNoTemplate):
 		e.Log.Error("gabarit absent : e-mail non envoyé", "template", r.TemplateKey, "locale", locale, "event", subject)
@@ -189,7 +205,7 @@ func (e *Engine) sendOne(ctx context.Context, r domain.Rule, subject string, fie
 		e.Log.Error("rendu impossible", "template", r.TemplateKey, "err", err.Error())
 		return nil // un gabarit cassé ne se répare pas par un rejeu
 	}
-	if err := e.Sender.Send(ctx, m, html, text); err != nil {
+	if err := e.Sender.Send(WithDeliveryID(ctx, key, to.Email), m, html, text); err != nil {
 		if errors.Is(err, ErrAlreadySent) {
 			e.Log.Info("e-mail déjà envoyé, rejeu ignoré", "event", subject, "template", r.TemplateKey, "to", maskEmail(to.Email))
 			return nil

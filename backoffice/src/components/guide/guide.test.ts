@@ -107,17 +107,30 @@ describe("couverture du backoffice", () => {
   const pages = ["/dashboard", "/customers", "/customers/abc", "/companies", "/companies/abc", "/products", "/products/bulk", "/products/new", "/products/abc", "/categories", "/categories/bulk", "/categories/new", "/categories/abc",
     "/attributes/new", "/attributes/abc", "/brands", "/brands/new", "/brands/abc", "/sectors", "/sectors/new", "/sectors/abc", "/staff", "/staff/new", "/staff/abc", "/roles", "/roles/new", "/roles/abc",
     "/audit", "/settings", "/account", "/quotes", "/quotes/abc", "/engine/sources", "/engine/sources/new", "/engine/sources/abc", "/engine/costs",
-    ...["shipping-zones", "promo-codes", "reviews", "quote-requests", "faq", "hero-cards", "home-partners", "offers", "pages", "articles", "blog-categories", "blog-tags", "authors", "contact-messages", "newsletter-subscribers"].flatMap((c) => [`/content/${c}`, `/content/${c}/abc`]),
-    "/content/settings/site", "/content/settings/home", "/content/settings/commerce"];
+    ...["shipping-zones", "promo-codes", "reviews", "quote-requests", "faq", "hero-cards", "home-partners", "week-selections", "offers", "pages", "articles", "blog-categories", "blog-tags", "authors", "contact-messages", "newsletter-subscribers"].flatMap((c) => [`/content/${c}`, `/content/${c}/abc`]),
+    "/content/settings/site", "/content/settings/home", "/content/settings/commerce",
+    "/orders", "/orders/abc", "/emails/templates", "/emails/suppressions", "/search",
+    "/finance", "/finance/accounts", "/finance/accounts/import", "/finance/accounts/new", "/finance/accounts/abc",
+    "/finance/approvals", "/finance/bank", "/finance/bank/new", "/finance/bank/abc", "/finance/bank/abc/lines", "/finance/bank/abc/reconcile",
+    "/finance/categories", "/finance/categories/new", "/finance/categories/abc", "/finance/entries", "/finance/entries/new", "/finance/entries/abc",
+    "/finance/forecast", "/finance/journals", "/finance/journals/new", "/finance/journals/abc", "/finance/operations", "/finance/operations/new",
+    "/finance/operations/abc", "/finance/payments", "/finance/periods", "/finance/periods/new", "/finance/periods/abc", "/finance/recurring",
+    "/finance/recurring/new", "/finance/recurring/abc", "/finance/reports/ledger", "/finance/reports/trial-balance", "/finance/settings",
+    "/finance/third-parties", "/finance/third-parties/new", "/finance/third-parties/abc"];
   it.each(pages)("%s a une visite", (p) => expect(tourForPath(TOURS, p, ["*"])).toBeDefined());
   it("chaque page n'a qu'une seule visite (pas d'ambiguïté)", () => {
-    for (const p of pages) expect(TOURS.filter((t) => t.match(p)).length).toBe(1);
+    for (const p of pages) expect(TOURS.filter((t) => t.match(p)).length, `visites correspondantes pour ${p}`).toBe(1);
   });
   it("une page inconnue n'en a pas", () => expect(tourForPath(TOURS, "/inconnu", ["*"])).toBeUndefined());
   it("les visites respectent les permissions", () => {
     expect(tourForPath(TOURS, "/audit", ["catalog:read"])).toBeUndefined();
     expect(tourForPath(TOURS, "/audit", ["audit:read"])?.id).toBe("audit");
     expect(tourForPath(TOURS, "/account", [])?.id).toBe("account");
+    expect(tourForPath(TOURS, "/finance/bank", ["treasury:read"])?.id).toBe("finance-bank");
+    expect(tourForPath(TOURS, "/finance/bank", ["finance:read"])).toBeUndefined();
+    expect(tourForPath(TOURS, "/finance/bank/abc/reconcile", ["treasury:reconcile"])?.id).toBe("finance-reconcile");
+    expect(tourForPath(TOURS, "/emails/templates", ["notifications:read"])?.id).toBe("email-templates");
+    expect(tourForPath(TOURS, "/search", [])?.id).toBe("global-search");
   });
   it("toutes les cibles data-guide existent dans le code", async () => {
     const { execSync } = await import("node:child_process");
