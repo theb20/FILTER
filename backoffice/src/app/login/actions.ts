@@ -7,6 +7,10 @@ import { COOKIE, clearSession, getChallenge, getRefresh, setChallenge, setSessio
 
 export type FormState = { error?: string; email?: string } | undefined;
 
+function readCode(form: FormData): string {
+  return String(form.get("code") ?? "").replace(/[\s-]/g, "");
+}
+
 type LoginResult = { status: "authenticated" | "two_factor_required" | "two_factor_enrollment_required"; challengeToken: string | null };
 type Enrollment = { secret: string; otpauthUri: string; recoveryCodes: string[]; challengeToken: string };
 
@@ -30,7 +34,7 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
 export async function verify(_: FormState, form: FormData): Promise<FormState> {
   const token = await getChallenge();
   if (!token) redirect("/login");
-  const code = String(form.get("code") ?? "").trim();
+  const code = readCode(form);
   if (!code) return { error: "Saisissez le code." };
   const r = await gateway<StaffTokens>("/admin/auth/2fa/verify", { token, body: { code } });
   if (r.ok) {
@@ -41,7 +45,9 @@ export async function verify(_: FormState, form: FormData): Promise<FormState> {
     await clearSession();
     redirect("/login?expired=1");
   }
-  return r.status === 422 || r.status === 400 ? { error: "Code incorrect." } : fail(r);
+  return r.status === 422 || r.status === 400
+    ? { error: "Code incorrect. Vérifiez l’heure de votre téléphone ou attendez le prochain code si celui-ci a déjà servi." }
+    : fail(r);
 }
 
 /** Démarre l'inscription du 2FA : CONSOMME le jeton `enroll`. Le secret et les codes de secours ne sont montrés qu'une fois. */
@@ -62,7 +68,7 @@ export async function startEnroll() {
 export async function confirmEnroll(_: FormState, form: FormData): Promise<FormState> {
   const token = await getChallenge();
   if (!token) redirect("/login");
-  const code = String(form.get("code") ?? "").trim();
+  const code = readCode(form);
   if (!code) return { error: "Saisissez le code affiché par votre application." };
   const r = await gateway<StaffTokens>("/admin/auth/2fa/enroll/confirm", { token, body: { code } });
   if (r.ok) {

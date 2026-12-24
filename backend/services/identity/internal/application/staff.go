@@ -15,7 +15,7 @@ import (
 )
 
 // Issuer affiché par les applications d'authentification.
-const totpIssuer = "FilterFinder"
+const totpIssuer = "Expertises Services Holding"
 
 // Statuts de StaffLogin (contrat).
 const (

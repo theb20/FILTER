@@ -5,7 +5,7 @@
 2. Chaque tag porte `x-status: draft | validated`.
 3. Chaque route d'administration (hors authentification) déclare `x-required-permission`.
 4. Statuts de commande / paiement identiques dans OpenAPI, dans order.proto et dans le modèle d'états.
-5. Périmètre validé : chaque route des tags validés figure dans api/route-rpc-map.yaml, et chaque RPC cité existe.
+5. Périmètre validé : chaque route des tags validés figure une fois dans api/route-rpc-map.yaml, et chaque RPC cité existe.
 """
 import json, re, sys, collections
 from pathlib import Path
@@ -40,6 +40,8 @@ for m, p, o in ops:
 for m, p, o in ops:
     if p.startswith("/admin") and not p.startswith(("/admin/auth", "/admin/me")) and "x-required-permission" not in o:  # auth et /admin/me* : libre-service du personnel
         err(f"{m.upper()} {p} : x-required-permission manquant")
+    if p.startswith("/admin") and not p.startswith("/admin/auth") and o.get("security") != [{"staffAuth": []}]:
+        err(f"{m.upper()} {p} : authentification staffAuth requise")
 
 # G10 : le gateway refuse les champs inconnus -> AUCUN corps de requête ou de réponse « objet » inline
 def _inline(sc): return "$ref" not in sc and sc.get("type") == "object"
@@ -86,7 +88,12 @@ if proto_enum("PaymentStatus") != sm.PAYMENTS: err(f"PaymentStatus proto {proto_
 
 # périmètre validé : route ↔ RPC
 rmap = yaml.safe_load((ROOT / "api/route-rpc-map.yaml").read_text())["routes"]
-mapped = {(r["method"].lower(), r["path"]) for r in rmap}
+rmap_keys = [(r["method"].lower(), r["path"]) for r in rmap]
+dup_routes = [k for k, c in collections.Counter(rmap_keys).items() if c > 1]
+if dup_routes: err(f"routes dupliquées dans route-rpc-map.yaml : {dup_routes}")
+invalid_methods = sorted({m for m, _ in rmap_keys} - {"get", "post", "put", "patch", "delete"})
+if invalid_methods: err(f"méthodes HTTP invalides dans route-rpc-map.yaml : {invalid_methods}")
+mapped = set(rmap_keys)
 validated = {(m, p) for m, p, o in ops if tag_status.get(o["tags"][0]) == "validated"}
 for m, p in sorted(validated - mapped): err(f"route validée sans RPC : {m.upper()} {p}")
 for m, p in sorted(mapped - {(m, p) for m, p, _ in ops}): err(f"route du mapping absente de l'OpenAPI : {m.upper()} {p}")

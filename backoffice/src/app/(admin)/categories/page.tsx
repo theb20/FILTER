@@ -13,7 +13,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
   const canWrite = can(me?.permissions ?? [], "catalog:write");
   return (
     <div>
-      <PageHeader title="Catégories" subtitle="L'arbre du catalogue. Les attributs d'une catégorie sont hérités par ses sous-catégories." action={canWrite && <><LinkButton href="/categories/bulk" variant="ghost">Édition en masse (Excel)</LinkButton><LinkButton href="/categories/new">Ajouter une catégorie</LinkButton></>} />
+      <PageHeader title="Catégories" subtitle="Gérez les noms, images et l’ordre des catégories. Les 6 premières catégories racines alimentent la section d’accueil « Découvrez nos catégories ». Les attributs sont hérités par les sous-catégories." action={canWrite && <><LinkButton href="/categories/bulk" variant="ghost">Édition en masse (Excel)</LinkButton><LinkButton href="/categories/new">Ajouter une catégorie</LinkButton></>} />
       {ok === "deleted" && <Notice kind="ok">Catégorie supprimée.</Notice>}
       <Table head={["Catégorie", "Identifiant d'URL", "Produits", ""]} empty={rows.length === 0 ? "Aucune catégorie pour l'instant." : undefined}>
         {rows.map((c) => (

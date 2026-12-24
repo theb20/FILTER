@@ -54,7 +54,7 @@ export default function StickyBuyBar({ product, watch }) {
   return (
     <div aria-hidden={!shown}
       className={`fixed inset-x-0 bottom-0 z-[900] border-t border-gray-200 bg-white/95 backdrop-blur transition-transform duration-300 ease-out ${shown ? "translate-y-0" : "pointer-events-none translate-y-full"}`}>
-      <div className="mx-auto flex max-w-[1180px] items-center gap-3 py-2.5 pl-3 pr-3 sm:pr-4">
+      <div className="flex w-full items-center gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
         <span className="hidden h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-gray-100 sm:flex">
           {thumb ? <img src={thumb} alt="" className="h-full w-full object-contain p-1" /> : <LineArt stroke="#9ca3af" className="h-8" />}
         </span>

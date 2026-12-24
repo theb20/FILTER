@@ -21,8 +21,9 @@ func (f fakeTemplates) Get(_ context.Context, key, locale string) (domain.Templa
 }
 
 type sent struct {
-	m          domain.Message
-	html, text string
+	m              domain.Message
+	html, text     string
+	idempotencyKey string
 }
 
 type fakeSender struct {
@@ -30,11 +31,11 @@ type fakeSender struct {
 	err error
 }
 
-func (f *fakeSender) Send(_ context.Context, m domain.Message, html, text string) error {
+func (f *fakeSender) Send(ctx context.Context, m domain.Message, html, text string) error {
 	if f.err != nil {
 		return f.err
 	}
-	f.out = append(f.out, sent{m, html, text})
+	f.out = append(f.out, sent{m: m, html: html, text: text, idempotencyKey: MessageID(ctx)})
 	return nil
 }
 
@@ -46,6 +47,21 @@ func (permErr) Permanent() bool { return true }
 type fakeDecoder map[string]string
 
 func (f fakeDecoder) Fields(string, []byte) (map[string]string, error) { return f, nil }
+
+type fakeDirectory struct {
+	staff []Recipient
+	err   error
+}
+
+func (fakeDirectory) User(context.Context, string) (string, string, error) {
+	return "", "", ErrAudienceUnsupported
+}
+func (fakeDirectory) OrderCustomer(context.Context, string) (string, string, error) {
+	return "", "", ErrAudienceUnsupported
+}
+func (f fakeDirectory) StaffWithPermission(context.Context, string) ([]Recipient, error) {
+	return f.staff, f.err
+}
 
 func engine(t *testing.T, tpl fakeTemplates, s *fakeSender, fields fakeDecoder) *Engine {
 	t.Helper()
@@ -86,6 +102,48 @@ func TestEventProducesMailToRuleField(t *testing.T) {
 	}
 }
 
+func TestPlacedOrderSendsCustomerAndStaffEmailsWithDistinctStableKeys(t *testing.T) {
+	s := &fakeSender{}
+	templates := fakeTemplates{
+		"order.confirmation|fr": {Key: "order.confirmation", Locale: "fr", Subject: "Commande {number}", Title: "Commande reçue"},
+		"staff.order_placed|fr": {Key: "staff.order_placed", Locale: "fr", Subject: "Nouvelle commande {number}", Title: "Nouvelle commande"},
+	}
+	e := engine(t, templates, s, fakeDecoder{
+		"__event_id": "order-event-1", "order_id": "order-1", "number": "CMD-1",
+		"customer_email": "client@example.test", "total": "45 000 F CFA", "locale": "fr",
+	})
+	e.Directory = fakeDirectory{staff: []Recipient{
+		{Email: "orders@example.test", Locale: "fr"},
+		{Email: "owner@example.test", Locale: "fr"},
+	}}
+
+	if err := e.Handle(context.Background(), domain.EvOrderPlaced, nil); err != nil {
+		t.Fatalf("Handle : %v", err)
+	}
+	if len(s.out) != 3 {
+		t.Fatalf("%d e-mail(s) envoyé(s), 3 attendus", len(s.out))
+	}
+	keys := map[string]bool{}
+	for _, delivery := range s.out {
+		if delivery.idempotencyKey == "" || keys[delivery.idempotencyKey] {
+			t.Fatalf("clé d'idempotence vide ou partagée entre destinataires : %q", delivery.idempotencyKey)
+		}
+		keys[delivery.idempotencyKey] = true
+	}
+
+	if err := e.Handle(context.Background(), domain.EvOrderPlaced, nil); err != nil {
+		t.Fatalf("rejeu Handle : %v", err)
+	}
+	if len(s.out) != 6 {
+		t.Fatalf("rejeu : %d e-mails enregistrés, 6 attendus", len(s.out))
+	}
+	for i := 0; i < 3; i++ {
+		if s.out[i].idempotencyKey != s.out[i+3].idempotencyKey {
+			t.Errorf("clé de rejeu différente pour %s", s.out[i].m.To)
+		}
+	}
+}
+
 // Un événement sans règle ne produit rien, et ce n'est pas une anomalie.
 func TestEventWithoutRuleIsIgnored(t *testing.T) {
 	s := &fakeSender{}
@@ -101,9 +159,10 @@ func TestEventWithoutRuleIsIgnored(t *testing.T) {
 // Une règle planifiée est inerte : son service producteur n'existe pas encore.
 func TestPlannedRuleSendsNothing(t *testing.T) {
 	s := &fakeSender{}
-	tpl := fakeTemplates{"order.confirmation|fr": {Key: "order.confirmation", Locale: "fr", Subject: "Commande", Title: "Commande"}}
+	// Remboursement : déclaré au contrat, pas encore publié (les commandes, elles, sont actives depuis déc. 2026).
+	tpl := fakeTemplates{"payment.refund_succeeded|fr": {Key: "payment.refund_succeeded", Locale: "fr", Subject: "Remboursement", Title: "Remboursement"}}
 	e := engine(t, tpl, s, fakeDecoder{"customer_email": "jean@example.test"})
-	if err := e.Handle(context.Background(), domain.EvOrderPlaced, nil); err != nil {
+	if err := e.Handle(context.Background(), domain.EvRefundSucceeded, nil); err != nil {
 		t.Fatalf("Handle : %v", err)
 	}
 	if len(s.out) != 0 {

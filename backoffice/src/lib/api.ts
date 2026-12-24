@@ -6,13 +6,13 @@ export const API_URL = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ??
 export type FieldError = { code: string; message: string; field?: string };
 export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; status: number; code: string; message?: string; fields?: FieldError[]; retryAfter?: number };
 
-export async function gateway<T>(path: string, opts: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; token?: string; query?: Record<string, string | number | undefined> } = {}): Promise<ApiResult<T>> {
+export async function gateway<T>(path: string, opts: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; token?: string; query?: Record<string, string | number | undefined>; headers?: Record<string, string> } = {}): Promise<ApiResult<T>> {
   let res: Response;
   try {
     const qs = opts.query ? Object.entries(opts.query).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join("&") : "";
     res = await fetch(`${API_URL}/v1${path}${qs ? `?${qs}` : ""}`, {
       method: opts.method ?? "POST",
-      headers: { "Content-Type": "application/json", ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) },
+      headers: { "Content-Type": "application/json", ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}), ...(opts.headers ?? {}) },
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
       cache: "no-store",
     });

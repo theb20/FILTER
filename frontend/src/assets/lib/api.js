@@ -3,6 +3,17 @@
 // Le jeton d'accès reste EN MÉMOIRE (jamais dans localStorage) ; le jeton de rafraîchissement vit dans un cookie HttpOnly.
 const BASE = import.meta.env.VITE_API_URL ?? "";
 
+export function resolveMediaUrls(value, apiBase = BASE) {
+  if (typeof value === "string") {
+    return apiBase && value.startsWith("/v1/files/") ? new URL(value, apiBase).href : value;
+  }
+  if (Array.isArray(value)) return value.map((item) => resolveMediaUrls(item, apiBase));
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolveMediaUrls(item, apiBase)]));
+  }
+  return value;
+}
+
 // Langue des contenus servis par l'API (en-tête Accept-Language) : mise à jour par le fournisseur de langue.
 let apiLang = "fr";
 export const setApiLang = (code) => { apiLang = code; };
@@ -28,7 +39,7 @@ export async function request(path, { method = "GET", body, token, headers } = {
   } catch {
     return { ok: false, status: 0, data: null, code: "UNREACHABLE" };
   }
-  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  const data = resolveMediaUrls(res.status === 204 ? null : await res.json().catch(() => null));
   if (res.ok) return { ok: true, status: res.status, data };
   const retry = Number(res.headers.get("Retry-After"));
   return { ok: false, status: res.status, data, code: data?.code ?? "ERROR", retryAfter: retry > 0 ? retry : undefined, fields: data?.errors ?? [] };

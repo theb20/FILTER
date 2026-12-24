@@ -171,7 +171,7 @@ func (p *Product) ValidateShape() error {
 		f.add("/slug", "minuscules, chiffres et tirets uniquement (80 caractères maximum)")
 	}
 	p.Name, p.Description = p.Name.Normalize(), p.Description.Normalize()
-	p.Name.check("/name", 300, true, &f)
+	p.Name.check("/name", 20000, true, &f)
 	p.Description.check("/description", 20000, false, &f)
 	if p.CategoryID == "" {
 		f.add("/categoryId", "la catégorie est obligatoire")

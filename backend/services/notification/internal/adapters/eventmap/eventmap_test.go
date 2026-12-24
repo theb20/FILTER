@@ -97,6 +97,21 @@ func TestMoneyKeepsExactAmount(t *testing.T) {
 	}
 }
 
+// Un montant entier en francs CFA est rendu lisible : « 45 000 F CFA » (espaces insécables).
+func TestWholeMoneyIsReadable(t *testing.T) {
+	raw := envelope(t, domain.EvOrderPlaced, &eventsv1.OrderPlaced{
+		OrderId: "o-1", Number: "CMD-2026-000001", CustomerEmail: "jean@example.test",
+		Total: &commonv1.Money{Amount: "45000", Currency: "XOF"},
+	})
+	f, err := Decoder{}.Fields(domain.EvOrderPlaced, raw)
+	if err != nil {
+		t.Fatalf("Fields : %v", err)
+	}
+	if want := "45\u00a0000\u00a0F\u00a0CFA"; f["total"] != want {
+		t.Errorf("total = %q, attendu %q", f["total"], want)
+	}
+}
+
 // Une charge utile illisible remonte une erreur : le moteur l'acquitte plutôt que de boucler.
 func TestUnreadablePayloadIsAnError(t *testing.T) {
 	if _, err := (Decoder{}).Fields(domain.EvOrderPaid, []byte{0xff, 0xfe}); err == nil {

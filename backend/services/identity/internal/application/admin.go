@@ -613,3 +613,65 @@ func staffPolicy(set domain.Settings) domain.Settings {
 	}
 	return set
 }
+
+// ── bris de glace d'exploitation ────────────────────────────────────────────
+
+// ResetStaffTwoFactorByOperator est le BRIS DE GLACE : même effet que ResetStaffTwoFactor — efface le 2FA du SEUL
+// compte ciblé, révoque les sessions de ce SEUL compte, notifie son titulaire — mais sans administrateur
+// authentifié, pour le cas où plus aucun ne peut se connecter (2FA et codes de secours perdus).
+//
+// Ce qu'elle ne fait pas : elle n'accorde aucune permission, ne crée ni ne supprime aucun compte, ne touche ni au
+// mot de passe, ni à l'adresse, ni aux rôles, ni au 2FA de qui que ce soit d'autre, et ne désactive jamais le 2FA
+// globalement. Elle est refusée si le compte n'est pas actif, et si le compte ne porte pas l'administration : le
+// bris de glace rétablit un accès d'administration, il ne sert pas à prendre la main sur un compte quelconque.
+//
+// Elle est journalisée avec un acteur `system` et un motif obligatoire, dans un journal en ajout seul garanti par
+// la base (trigger audit_log_append_only) : l'usage de cette commande est indélébile.
+func (s *Service) ResetStaffTwoFactorByOperator(ctx context.Context, email, reason string) (*domain.StaffUser, error) {
+	norm, err := domain.NormalizeEmail(email)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(reason) == "" {
+		return nil, invalid("/reason", "le motif est obligatoire : il est consigné au journal d'audit")
+	}
+	var out *domain.StaffUser
+	err = s.tx(ctx, func(ctx context.Context) error {
+		cur, err := s.Staff.StaffByEmail(ctx, norm)
+		if errors.Is(err, ErrNotFound) {
+			return apperr.NotFound("aucun membre du personnel avec cette adresse")
+		} else if err != nil {
+			return apperr.Internal(err)
+		}
+		if cur.Status != domain.StaffActive {
+			return apperr.FailedPrecondition(apperr.CodeConflict, "ce compte n'est pas actif : le bris de glace ne réactive pas un compte")
+		}
+		roles, err := s.Staff.RolesByIDs(ctx, cur.RoleIDs)
+		if err != nil {
+			return apperr.Internal(err)
+		}
+		if !rolesGrantAdmin(roles) {
+			return apperr.FailedPrecondition(apperr.CodeForbidden, "ce compte ne porte pas l'administration : le bris de glace ne sert qu'à rétablir un accès d'administration")
+		}
+		before := staffSnapshot(cur)
+		if err := s.StaffAdmin.ClearTwoFactor(ctx, cur.ID); err != nil {
+			return apperr.Internal(err)
+		}
+		if err := s.StaffSessions.RevokeAllExcept(ctx, cur.ID, "", s.Now()); err != nil {
+			return apperr.Internal(err)
+		}
+		cur.TwoFactorEnabled = false
+		if err := s.publishStaff(ctx, EvStaffTwoFactorReset, cur.ID, &eventsv1.StaffTwoFactorReset{StaffId: cur.ID, Email: cur.Email, Locale: "fr"}); err != nil {
+			return err
+		}
+		after := staffSnapshot(cur)
+		after["reason"] = strings.TrimSpace(reason)
+		after["via"] = "operator-cli"
+		out = cur
+		return s.wrap(s.Audit.AppendAudit(ctx, &domain.AuditEntry{
+			ID: s.NewID(), At: s.Now(), ActorType: domain.ActorSystem, ActorID: "operator-cli",
+			Action: "staff.reset_two_factor", Entity: "staff_user", EntityID: cur.ID, Before: before, After: after,
+		}))
+	})
+	return out, err
+}

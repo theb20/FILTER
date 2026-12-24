@@ -31,7 +31,7 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
         action={posted ? <Badge tone="ok">Validée</Badge> : <Badge tone="warn">Brouillon</Badge>} />
       {ok && NOTICES[ok] && <Notice kind="ok">{NOTICES[ok]}</Notice>}
 
-      <Card title="Écriture">
+      <Card guide="entry-overview" title="Écriture">
         <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
           <div className="flex justify-between"><dt className="text-slate">Date comptable</dt><dd className="font-medium text-night">{dateFr(e.accountingDate)}</dd></div>
           <div className="flex justify-between"><dt className="text-slate">Journal</dt><dd className="font-medium text-night">{e.journalCode}</dd></div>
@@ -45,7 +45,7 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
       </Card>
 
       {(posted || !can(perms, "finance:write")) ? (
-        <div className="overflow-x-auto rounded-xl border border-line bg-white shadow-card">
+        <div data-guide="entry-lines" className="overflow-x-auto rounded-xl border border-line bg-white shadow-card">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="border-b border-line bg-page/70 text-left text-xs uppercase tracking-wide text-slate"><tr><th className="px-4 py-3 font-semibold">Compte</th><th className="px-4 py-3 font-semibold">Note</th><th className="px-4 py-3 text-right font-semibold">Débit</th><th className="px-4 py-3 text-right font-semibold">Crédit</th></tr></thead>
             <tbody className="divide-y divide-line">
@@ -66,7 +66,7 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
       )}
 
       {!posted && (
-        <Card title="Validation" description="Valider rend l'écriture définitive : elle reçoit son numéro et ne pourra plus être modifiée ni supprimée.">
+        <Card guide="entry-validation" title="Validation" description="Valider rend l'écriture définitive : elle reçoit son numéro et ne pourra plus être modifiée ni supprimée.">
           {e.totalDebit !== e.totalCredit && <p className="mb-3 text-sm text-danger">L’écriture n’est pas équilibrée : elle ne peut pas être validée.</p>}
           {canPost && isAuthor && needsOther && <p className="mb-3 text-sm text-[#7a5a00]">Vous avez saisi cette écriture : une autre personne doit la valider (règle de double validation, applicable à tous).</p>}
           <div className="flex flex-wrap items-start gap-3">
@@ -77,7 +77,7 @@ export default async function EntryPage({ params, searchParams }: { params: Prom
       )}
 
       {posted && can(perms, "finance:write") && !e.reversedByEntryId && e.origin !== "reversal" && (
-        <Card title="Contre-passer" description="Pour corriger une écriture validée, on en crée une inverse (brouillon), à faire valider par une autre personne. L'historique reste lisible.">
+        <Card guide="entry-reversal" title="Contre-passer" description="Pour corriger une écriture validée, on en crée une inverse (brouillon), à faire valider par une autre personne. L'historique reste lisible.">
           <ActionForm action={reverseEntry.bind(null, id)} submit="Créer la contre-passation" className="space-y-4">
             <label className="block text-sm font-medium text-night">Motif (obligatoire)<input name="reason" required minLength={5} maxLength={500} className={inputCls} placeholder="Ex. erreur de compte, montant erroné…" /></label>
             <label className="block text-sm font-medium text-night">Date comptable de la contre-passation <span className="font-normal text-slate">(aujourd’hui par défaut)</span><input name="accountingDate" type="date" className={inputCls} /></label>

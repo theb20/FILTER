@@ -45,7 +45,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
     <div>
       <PageHeader
         title="Contenu des e-mails"
-        subtitle="Les textes partent de cette base : une correction s'applique au prochain envoi, sans déploiement."
+        subtitle="Modifiez et prévisualisez les textes des e-mails transactionnels. Le service ne permet pas encore de gérer les visuels, l’activation des modèles ni l’envoi d’un e-mail de test."
         action={
           <Link href="/emails/suppressions" className="text-sm text-link hover:underline">
             Adresses bloquées
@@ -62,7 +62,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
 
       {current && (
         <>
-          <form role="search" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white p-3 shadow-card">
+          <form role="search" data-guide="email-template-picker" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white p-3 shadow-card">
             <label className="text-sm font-medium text-night">
               <span className="sr-only">E-mail</span>
               <select name="key" defaultValue={current.key} className={`${selectCls} max-w-xl`}>
@@ -81,7 +81,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
             <button className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-night transition hover:bg-page">
               Ouvrir
             </button>
-            <nav aria-label="Langue" className="ml-auto flex gap-1">
+            <nav data-guide="email-languages" aria-label="Langue" className="ml-auto flex gap-1">
               {LOCALES.map((l) => (
                 <Link
                   key={l}
@@ -96,6 +96,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
           </form>
 
           <Card
+            guide="email-editor"
             title={current.key}
             description="La clé et la langue viennent de la table des règles du moteur : elles ne se créent ni ne se suppriment ici, seul le contenu se modifie. Une clé terminée par « # » plus une valeur est une variante (par exemple la double authentification activée ou désactivée)."
             action={

@@ -19,11 +19,15 @@ import (
 	"syscall"
 	"time"
 
+	cartv1 "github.com/theb20/FILTER/backend/pkg/gen/cart/v1"
 	catalogadminv1 "github.com/theb20/FILTER/backend/pkg/gen/catalogadmin/v1"
 	contentadminv1 "github.com/theb20/FILTER/backend/pkg/gen/contentadmin/v1"
 	financeadminv1 "github.com/theb20/FILTER/backend/pkg/gen/financeadmin/v1"
+	fulfillmentv1 "github.com/theb20/FILTER/backend/pkg/gen/fulfillment/v1"
 	identityv1 "github.com/theb20/FILTER/backend/pkg/gen/identity/v1"
 	notificationv1 "github.com/theb20/FILTER/backend/pkg/gen/notification/v1"
+	orderv1 "github.com/theb20/FILTER/backend/pkg/gen/order/v1"
+	paymentv1 "github.com/theb20/FILTER/backend/pkg/gen/payment/v1"
 	sourcingv1 "github.com/theb20/FILTER/backend/pkg/gen/sourcing/v1"
 	"github.com/theb20/FILTER/backend/pkg/logx"
 	"github.com/theb20/FILTER/backend/services/gateway/internal/server"
@@ -147,6 +151,7 @@ func run(log *slog.Logger) error {
 
 	// Service finance (comptabilité) : facultatif. Sans FINANCE_ADDR, ses routes répondent 501.
 	var financeCli financeadminv1.FinanceAdminServiceClient
+	var paymentsCli paymentv1.PaymentServiceClient
 	if addr := os.Getenv("FINANCE_ADDR"); addr != "" {
 		fconn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()),
 			grpc.WithConnectParams(grpc.ConnectParams{Backoff: backoff.Config{BaseDelay: 200 * time.Millisecond, Multiplier: 1.6, Jitter: 0.2, MaxDelay: 3 * time.Second}, MinConnectTimeout: 3 * time.Second}))
@@ -155,9 +160,32 @@ func run(log *slog.Logger) error {
 		}
 		defer fconn.Close()
 		financeCli = financeadminv1.NewFinanceAdminServiceClient(fconn)
+		paymentsCli = paymentv1.NewPaymentServiceClient(fconn) // paiement des commandes (même service)
 		fh := healthpb.NewHealthClient(fconn)
 		probes = append(probes, server.HealthProbe{Name: "finance", Kind: "service", Check: func(ctx context.Context) error {
 			r, err := fh.Check(ctx, &healthpb.HealthCheckRequest{})
+			if err == nil && r.GetStatus() != healthpb.HealthCheckResponse_SERVING {
+				err = errors.New("ne sert pas")
+			}
+			return err
+		}})
+	}
+
+	// Service orders (commande directe : panier, commandes, stock) : facultatif. Sans ORDERS_ADDR, ses routes répondent 501.
+	var cartCli cartv1.CartServiceClient
+	var ordersCli orderv1.OrderServiceClient
+	var fulfillmentCli fulfillmentv1.FulfillmentServiceClient
+	if addr := os.Getenv("ORDERS_ADDR"); addr != "" {
+		oconn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()),
+			grpc.WithConnectParams(grpc.ConnectParams{Backoff: backoff.Config{BaseDelay: 200 * time.Millisecond, Multiplier: 1.6, Jitter: 0.2, MaxDelay: 3 * time.Second}, MinConnectTimeout: 3 * time.Second}))
+		if err != nil {
+			return err
+		}
+		defer oconn.Close()
+		cartCli, ordersCli, fulfillmentCli = cartv1.NewCartServiceClient(oconn), orderv1.NewOrderServiceClient(oconn), fulfillmentv1.NewFulfillmentServiceClient(oconn)
+		oh := healthpb.NewHealthClient(oconn)
+		probes = append(probes, server.HealthProbe{Name: "orders", Kind: "service", Check: func(ctx context.Context) error {
+			r, err := oh.Check(ctx, &healthpb.HealthCheckRequest{})
 			if err == nil && r.GetStatus() != healthpb.HealthCheckResponse_SERVING {
 				err = errors.New("ne sert pas")
 			}
@@ -175,8 +203,22 @@ func run(log *slog.Logger) error {
 	}
 
 	keys := server.NewKeyCache(jwksFromIdentity{id}, cfg.ClockLeeway, cfg.JWKSMinRefresh, nil)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ticketStore := server.NotificationTicketStore(server.NewMemoryNotificationTickets(nil))
+	if redisLimiter, ok := limiter.(*server.RedisLimiter); ok {
+		ticketStore = server.NewRedisNotificationTickets(redisLimiter.Client())
+	}
+	natsURL := strings.TrimSpace(os.Getenv("NATS_URL"))
+	if natsURL == "" && cfg.Env != "dev" {
+		return errors.New("NATS_URL est obligatoire hors développement pour les alertes temps réel")
+	}
+	alerts := server.NewAlertHub()
+	go runNotificationEvents(ctx, natsURL, alerts, log)
 	h, err := server.New(server.Deps{
-		Config: cfg, Log: log, Identity: id, Sourcing: sourcing, Catalog: catalog, Finance: financeCli, Content: content, Notification: notif, Probes: probes, Keys: keys, Limiter: limiter, Idempotency: idem,
+		Config: cfg, Log: log, Identity: id, Sourcing: sourcing, Catalog: catalog, Finance: financeCli, Content: content, Notification: notif,
+		Cart: cartCli, Orders: ordersCli, Fulfillment: fulfillmentCli, Payments: paymentsCli, Probes: probes, Keys: keys, Limiter: limiter, Idempotency: idem,
+		Tickets: ticketStore, Alerts: alerts,
 		Ready: func(ctx context.Context) error {
 			r, err := health.Check(ctx, &healthpb.HealthCheckRequest{})
 			if err != nil {
@@ -200,8 +242,6 @@ func run(log *slog.Logger) error {
 		Addr: getenv("GATEWAY_ADDR", ":8080"), Handler: h,
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 20,
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	go func() {
 		<-ctx.Done()
 		log.Info("arrêt gracieux")

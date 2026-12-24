@@ -1,59 +1,92 @@
 import { Link, useLocation } from "react-router-dom";
 import { useEffect } from "react";
 import { Quote, Star } from "lucide-react";
-import Todo from "./Todo.jsx";
 import { useI18n } from "../i18n/i18nContext.js";
-import { withPlaceholders } from "../config/placeholderReviews.js";
 import { fetchSiteReviews } from "../lib/content.js";
 import { useAsync } from "../lib/catalog.js";
 import { useSite } from "../store/siteStore.js";
 
+const PLACEHOLDER_SLOTS = 8;
+
 function Stars({ value }) {
   return (
-    <span className="flex gap-0.5 text-action" aria-hidden="true">
+    <span className="flex gap-0.5 text-[#f08b7d]" aria-hidden="true">
       {[1, 2, 3, 4, 5].map((n) => (
-        <Star key={n} size={18} className={n <= value ? "fill-current" : "text-gray-300"} />
+        <Star key={n} size={13} className={n <= value ? "fill-current" : "text-gray-300"} />
       ))}
     </span>
   );
 }
 
-function ReviewCard({ review }) {
+function ReviewCard({ review, index, lang }) {
   const { t } = useI18n();
+  const placeholder = review.placeholder;
+  const tint = index % 2 === 0 ? "bg-white" : "bg-[#f5f9fb]";
+  const date = review.date
+    ? new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(review.date))
+    : null;
+
   return (
-    <figure className="relative flex h-full min-h-[240px] flex-col rounded-card border border-mist bg-white p-6 transition-shadow duration-200 ease-out hover:shadow-pop">
-      <Quote size={28} className="absolute right-5 top-5 text-link/15" aria-hidden="true" />
-      {review ? (
+    <figure className={`relative flex h-[160px] flex-col overflow-hidden p-4 shadow-[0_4px_16px_rgba(15,26,45,0.04)] transition-shadow duration-200 hover:shadow-pop ${tint}`}>
+      <div className="flex items-center justify-between gap-2">
+        {placeholder ? (
+          <span className="text-[9px] ">{t("home.reviews.placeholderLabel")}</span>
+        ) : (
+          <>
+            <Stars value={review.rating} />
+            <span className="sr-only">{t("home.reviews.rated", { n: review.rating })}</span>
+          </>
+        )}
+        <Quote size={15} className="shrink-0 text-action/45" aria-hidden="true" />
+      </div>
+      {placeholder ? (
         <>
-          <Stars value={review.rating} />
-          <span className="sr-only">{t("home.reviews.rated", { n: review.rating })}</span>
-          <blockquote className="mt-4 flex-1 text-body leading-relaxed text-slate">“{review.text}”</blockquote>
-          <figcaption className="mt-6 flex items-center gap-3 border-t border-mist pt-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy font-bold text-white" aria-hidden="true">
-              {review.author.charAt(0)}
-            </span>
-            <span className="text-small">
-              <strong className="block text-night">{review.author}</strong>
-              <span className="text-slate">{review.company ?? ""}</span>
-            </span>
+          <p className="mt-2 text-[11px] font-semibold text-night">{t("home.reviews.placeholderTitle")}</p>
+          <p className="mt-1 flex-1 text-[11px] leading-[1.45] text-slate">{t("home.reviews.placeholderText")}</p>
+          <figcaption className="mt-2 border-t border-black/5 pt-2 text-[10px] font-medium text-slate">
+            {t("home.reviews.placeholderCaption")}
           </figcaption>
         </>
       ) : (
         <>
-          <Stars value={0} />
-          <blockquote className="mt-4 flex-1 text-[17px] leading-relaxed">
-            <Todo>{t("todo.reviewText")}</Todo>
+          {review.title && <p className="mt-2 truncate text-[11px] font-semibold text-night">{review.title}</p>}
+          <blockquote className="mt-1 flex-1 overflow-hidden text-[11px] leading-[1.45] text-slate [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:3]">
+            “{review.text}”
           </blockquote>
-          <figcaption className="mt-6 flex items-center gap-3 border-t border-gray-100 pt-4">
-            <span className="h-10 w-10 shrink-0 rounded-full border border-dashed border-gray-300" aria-hidden="true" />
-            <span className="text-sm">
-              <strong className="block"><Todo>{t("todo.customerName")}</Todo></strong>
-              <Todo>{t("todo.roleCompany")}</Todo>
+          <figcaption className="mt-2 flex min-w-0 items-center gap-2 border-t border-black/5 pt-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/80 text-[11px] font-bold text-night" aria-hidden="true">
+              {review.author.charAt(0).toUpperCase()}
+            </span>
+            <span className="min-w-0 text-[10px] leading-tight">
+              <strong className="block truncate text-night">{review.author}</strong>
+              <span className="flex min-w-0 items-center gap-1 text-slate">
+                {review.company && <span className="truncate">{review.company}</span>}
+                {review.company && date && <span aria-hidden="true">·</span>}
+                {date && <time className="shrink-0" dateTime={review.date}>{date}</time>}
+              </span>
             </span>
           </figcaption>
         </>
       )}
     </figure>
+  );
+}
+
+function ReviewColumn({ cards, direction, label, lang }) {
+  return (
+    <div className="review-column-viewport" tabIndex={0} role="region" aria-label={label}>
+      <div className="review-column-track" data-direction={direction}>
+        {[0, 1].map((copy) => (
+          <ul key={copy} className="flex flex-col gap-3 pb-2" aria-hidden={copy === 1 ? "true" : undefined}>
+            {cards.map((review, index) => (
+              <li key={`${copy}-${review.id}`}>
+                <ReviewCard review={review} index={index} lang={lang} />
+              </li>
+            ))}
+          </ul>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -63,11 +96,17 @@ export default function Reviews() {
   const SITE = useSite();
   const data = useAsync(fetchSiteReviews, [lang]).data;
   const REVIEWS = data?.items ?? [];
-  const items = withPlaceholders(REVIEWS, lang); // 3 cartes : les avis fictifs cèdent la place aux vrais, un par un
-  // Note et nombre : ceux des avis publiés dès qu'il y en a assez ; sinon ceux des cartes affichées (le tableau n'est jamais vide).
-  const enough = (data?.count ?? 0) >= items.length;
-  const count = enough ? data.count : items.length;
-  const average = enough ? data.average : Math.round((items.reduce((sum, r) => sum + r.rating, 0) / items.length) * 10) / 10;
+  const count = data?.count ?? 0;
+  const average = count > 0 ? data.average : 0;
+  const cards = [
+    ...REVIEWS,
+    ...Array.from({ length: Math.max(0, PLACEHOLDER_SLOTS - REVIEWS.length) }, (_, i) => ({
+      id: `placeholder-${i}`,
+      placeholder: true,
+    })),
+  ];
+  const columns = (numberOfColumns) =>
+    Array.from({ length: numberOfColumns }, (_, column) => cards.filter((_, index) => index % numberOfColumns === column));
 
   useEffect(() => {
     if (hash === "#reviews") {
@@ -76,50 +115,61 @@ export default function Reviews() {
   }, [hash]);
 
   return (
-    <section id="reviews" className="mx-auto w-full max-w-reading scroll-mt-40 px-4 md:px-6 lg:px-10 xl:px-16" aria-labelledby="reviews-title">
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)] lg:items-start">
-        <div>
-          <p className="text-micro font-semibold uppercase text-link">{t("home.reviews.eyebrow")}</p>
-          <h2 id="reviews-title" className="mt-1 text-h2 font-bold text-night sm:text-display">{t("home.reviews.title")}</h2>
-          <p className="mt-3 max-w-md text-body text-slate">{t("home.reviews.text", { name: SITE.name })}</p>
-
-          <div className="mt-6 flex items-center gap-4">
-            {average ? (
-              <span className="text-display font-bold">{average.toLocaleString(lang, { minimumFractionDigits: 1 })}</span>
-            ) : (
-              <span className="text-sm"><Todo>{t("todo.ratingValue")}</Todo></span>
-            )}
+    <section id="reviews" className="relative left-1/2 w-screen -translate-x-1/2 scroll-mt-40 " aria-labelledby="reviews-title">
+      <div className="mx-auto max-w-reading">
+        <div className=" bg-white px-5 py-8 shadow-[0_18px_55px_rgba(76,132,161,0.12)] sm:px-8 sm:py-10 lg:px-11 lg:py-12">
+          <header className="grid gap-5 md:grid-cols-[1fr_1.15fr] md:items-center">
             <div>
-              <Stars value={average ? Math.round(average) : 0} />
-              <p className="mt-1 text-small text-slate">
-                {count ? t("home.reviews.count", { n: count }) : <Todo>{t("todo.reviewCount")}</Todo>}
-              </p>
+              <p className="text-micro font-semibold tracking-wide text-link">{t("home.reviews.eyebrow")}</p>
+              <h2 id="reviews-title" className="mt-1 max-w-[390px] text-h2 font-bold leading-tight  sm:text-display">{t("home.reviews.title")}</h2>
+              {count > 0 && (
+                <div className="mt-4 flex items-center gap-3">
+                  <span className="text-2xl font-bold text-night">{average.toLocaleString(lang, { minimumFractionDigits: 1 })}</span>
+                  <div>
+                    <Stars value={Math.round(average)} />
+                    <p className="mt-1 text-[11px] text-slate">{t("home.reviews.count", { n: count })}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+            <p className="max-w-xl text-small leading-relaxed text-slate sm:text-body md:justify-self-end">
+              {t("home.reviews.text", { name: SITE.name })}
+            </p>
+          </header>
+
+          <div className="mt-7 sm:mt-9">
+            <div className="grid grid-cols-1 gap-3 md:hidden">
+              <ReviewColumn cards={cards} direction="up" label={t("home.reviews.title")} lang={lang} />
+            </div>
+            <div className="hidden grid-cols-2 gap-3 md:grid lg:hidden">
+              {columns(2).map((column, index) => (
+                <ReviewColumn key={index} cards={column} direction={index % 2 ? "down" : "up"} label={t("home.reviews.title")} lang={lang} />
+              ))}
+            </div>
+            <div className="hidden grid-cols-3 gap-3 lg:grid">
+              {columns(3).map((column, index) => (
+                <ReviewColumn key={index} cards={column} direction={index % 2 ? "down" : "up"} label={t("home.reviews.title")} lang={lang} />
+              ))}
             </div>
           </div>
 
-          {SITE.reviewsUrl ? (
-            <a
-              href={SITE.reviewsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full btn-brand px-5 py-2.5 font-bold text-night "
-            >
-              {t("home.reviews.button")} <span aria-hidden="true">→</span>
-            </a>
-          ) : (
-            <Link to="/contact" className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full btn-brand px-5 py-2.5 font-bold text-night ">
-              {t("home.reviews.give")} <span aria-hidden="true">→</span>
-            </Link>
-          )}
+          <div className="mt-6">
+            {SITE.reviewsUrl ? (
+              <a
+                href={SITE.reviewsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full btn-brand px-5 py-2.5 text-small font-bold text-white"
+              >
+                {t("home.reviews.button")} <span aria-hidden="true">→</span>
+              </a>
+            ) : (
+              <Link to="/contact" className="inline-flex min-h-[44px] items-center gap-2 rounded-full btn-brand px-5 py-2.5 text-small font-bold text-white">
+                {t("home.reviews.give")} <span aria-hidden="true">→</span>
+              </Link>
+            )}
+          </div>
         </div>
-
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {items.map((review, i) => (
-            <li key={review.id ?? i}>
-              <ReviewCard review={review} />
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   );

@@ -14,6 +14,8 @@ const PER_PAGE = 20;
 const MAX = 1000;
 type SP = { q?: string; status?: string; page?: string; ok?: string };
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+// Réponse du client au devis envoyé (accepté, refusé, à renégocier, à reconduire).
+const DECISION: Record<string, string> = { accepted: "✓ Accepté par le client", declined: "Refusé par le client", negotiation: "⚠ Négociation demandée", renewal: "⚠ Reconduction demandée" };
 
 export default async function QuotesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -64,7 +66,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
               <td className="px-4 py-3 text-slate">{str(d.company) || "Particulier"}</td>
               <td className="px-4 py-3 text-slate">{str(d.subject) || "—"}{str(d.reference) && <span className="block text-xs">Réf. {str(d.reference)}</span>}</td>
               <td className="px-4 py-3 text-slate">{items}</td>
-              <td className="px-4 py-3"><Badge tone={QUOTE_TONE[s]}>{QUOTE_STATUS[s]}</Badge></td>
+              <td className="px-4 py-3"><Badge tone={QUOTE_TONE[s]}>{QUOTE_STATUS[s]}</Badge>{str(d.decision) && <span className="mt-1 block text-xs font-medium text-night">{DECISION[str(d.decision)] ?? ""}</span>}</td>
               <td className="px-4 py-3 text-right"><Link href={`/quotes/${d.id}`} className="text-link hover:underline">Ouvrir</Link></td>
             </tr>
           );

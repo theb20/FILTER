@@ -38,9 +38,14 @@ const MigrationsTable = "goose_outbox"
 // ErrNoTransaction : un événement ne peut être publié que dans une transaction (règle de l'outbox).
 var ErrNoTransaction = errors.New("outbox: publication hors transaction interdite")
 
+// DefaultNotifyChannel est le canal LISTEN/NOTIFY qui réveille le relais. La notification est émise DANS la
+// transaction qui écrit la ligne : Postgres ne la délivre qu'à la validation, et l'annule avec elle.
+const DefaultNotifyChannel = "outbox_new"
+
 // Publisher implémente events.Publisher en écrivant dans l'outbox de la transaction du contexte.
 type Publisher struct {
-	NewID func() string // défaut : UUID v7
+	NewID         func() string // défaut : UUID v7
+	NotifyChannel string        // canal de réveil du relais (défaut DefaultNotifyChannel) ; "-" n'en émet aucun
 }
 
 var _ events.Publisher = (*Publisher)(nil)
@@ -62,7 +67,18 @@ func (p *Publisher) Publish(ctx context.Context, e events.Event) error {
 	if err != nil {
 		return err
 	}
-	_, err = db.Exec(ctx, `INSERT INTO outbox (id, subject, aggregate_id, payload) VALUES ($1, $2, $3, $4)`, id, e.Type, e.AggregateID, raw)
+	ch := p.NotifyChannel
+	if ch == "" {
+		ch = DefaultNotifyChannel
+	}
+	if ch == "-" {
+		_, err = db.Exec(ctx, `INSERT INTO outbox (id, subject, aggregate_id, payload) VALUES ($1, $2, $3, $4)`, id, e.Type, e.AggregateID, raw)
+		return err
+	}
+	// Écriture et réveil en un seul aller-retour : la CTE modifiante s'exécute toujours.
+	_, err = db.Exec(ctx, `WITH ins AS (
+		INSERT INTO outbox (id, subject, aggregate_id, payload) VALUES ($1, $2, $3, $4)
+	) SELECT pg_notify($5, '')`, id, e.Type, e.AggregateID, raw, ch)
 	return err
 }
 

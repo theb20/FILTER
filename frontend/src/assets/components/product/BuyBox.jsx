@@ -39,6 +39,7 @@ export default function BuyBox({ product }) {
   const VAT_RATE = useCommerce().vatRate;
 
   const status = lineStatus(product.availability);
+  const stockLimit = product.availabilityQuantity ?? MAX_QTY;
   const rows = tierRows(product.price, product.volumeTiers.map((x) => ({ minQty: x.minQuantity, percent: x.percent })));
   const firstTier = rows[0] ?? null;
   const ht = product.price * qty;
@@ -61,7 +62,7 @@ export default function BuyBox({ product }) {
       <div data-guide="product-buy">
         <p className="text-[32px] font-bold leading-none text-night sm:text-[36px]">{t("price.onQuote")}</p>
         <p className="mt-2 text-[13px] text-gray-700">{t("pd.quoteLead")}</p>
-        <div className="mt-4"><StockBadge status={status} stock={MAX_QTY} leadTimeDays={null} /></div>
+        <div className="mt-4"><StockBadge status={status} stock={stockLimit} leadTimeDays={null} /></div>
         <Link to="/quote" className={`${btnPrimary} mt-5`}>{t("price.askQuote")} <ChevronRight size={16} aria-hidden="true" /></Link>
         <DeliveryPromise product={product} />
         <Reassurance />
@@ -123,11 +124,11 @@ export default function BuyBox({ product }) {
       {/* Déclinaisons : absentes du catalogue aujourd'hui, le bloc ne s'affiche pas. */}
       <div className="mt-4"><VariantSelector groups={product.variants} /></div>
 
-      <div className="mt-4"><StockBadge status={status} stock={MAX_QTY} leadTimeDays={null} /></div>
+      <div className="mt-4"><StockBadge status={status} stock={stockLimit} leadTimeDays={null} /></div>
 
       <div className="mt-3">
         <p className="mb-1 text-[13px] font-medium text-gray-700">{t("prod.quantity")}</p>
-        <QtyStepper value={qty} max={MAX_QTY} name={product.name} onChange={(n) => setQty(clampQty(n, MAX_QTY))} />
+        <QtyStepper value={qty} max={stockLimit} name={product.name} onChange={(n) => setQty(clampQty(n, stockLimit))} />
       </div>
 
       <div className="mt-4 grid gap-2.5 sm:grid-cols-2">

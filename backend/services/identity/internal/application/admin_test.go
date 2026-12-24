@@ -511,3 +511,82 @@ func testAdminAuditEtActionSontAtomiques(t *testing.T) {
 		t.Fatalf("une action refusée a laissé une trace d'audit (%d → %d)", before, after)
 	}
 }
+
+// testBrisDeGlace2FAOperateur : la commande d'exploitation réinitialise le 2FA du compte d'administration ciblé
+// SANS administrateur authentifié, et rien d'autre : sessions du seul compte révoquées, titulaire notifié, audit
+// en acteur `system`. Refusée sans motif, sur une adresse inconnue, et sur un compte sans administration.
+func testBrisDeGlace2FAOperateur(t *testing.T) {
+	ctx := context.Background()
+	e, a, _ := adminEnv(t)
+
+	// un membre sans administration : le bris de glace ne doit pas pouvoir le viser
+	lecteur := mkRole(t, e, a, "lecteur", "catalog:read")
+	autre, err := e.svc.CreateStaff(ctx, a, application.StaffInput{Email: "lecteur@example.test", Name: "Lecteur", RoleIDs: []string{lecteur.ID}})
+	if err != nil {
+		t.Fatalf("CreateStaff: %v", err)
+	}
+
+	// refus : motif vide
+	if _, err := e.svc.ResetStaffTwoFactorByOperator(ctx, adminMail, "  "); err == nil {
+		t.Fatal("un motif vide doit être refusé")
+	}
+	// refus : adresse inconnue
+	if _, err := e.svc.ResetStaffTwoFactorByOperator(ctx, "inconnu@example.test", "motif"); err == nil {
+		t.Fatal("une adresse inconnue doit être refusée")
+	}
+	// refus : compte sans administration (ici de surcroît « invited », donc non actif)
+	if _, err := e.svc.ResetStaffTwoFactorByOperator(ctx, autre.Email, "motif"); err == nil {
+		t.Fatal("un compte sans administration doit être refusé")
+	}
+
+	before, err := e.store.StaffByEmail(ctx, adminMail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !before.TwoFactorEnabled {
+		t.Fatal("le 2FA de l'administrateur devrait être actif avant le bris de glace")
+	}
+
+	u, err := e.svc.ResetStaffTwoFactorByOperator(ctx, adminMail, "2FA et codes de secours perdus")
+	if err != nil {
+		t.Fatalf("ResetStaffTwoFactorByOperator: %v", err)
+	}
+
+	// le 2FA du compte ciblé est effacé ; mot de passe, rôles et statut intacts
+	after, err := e.store.StaffByEmail(ctx, adminMail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.TwoFactorEnabled || after.TOTPSecret != nil {
+		t.Fatal("le 2FA du compte ciblé doit être effacé")
+	}
+	if after.PasswordHash != before.PasswordHash || after.Status != before.Status || len(after.RoleIDs) != len(before.RoleIDs) {
+		t.Fatal("le mot de passe, le statut et les rôles ne doivent pas changer")
+	}
+
+	// la prochaine connexion mène au réenregistrement du 2FA
+	r, err := e.svc.StaffLogin(ctx, adminMail, adminPw, ip1)
+	if err != nil {
+		t.Fatalf("StaffLogin: %v", err)
+	}
+	if r.Status != application.StaffTwoFactorEnroll {
+		t.Fatalf("statut %q, attendu une inscription 2FA", r.Status)
+	}
+
+	// le titulaire est notifié
+	if evs := e.events.OfType(application.EvStaffTwoFactorReset); len(evs) != 1 {
+		t.Fatalf("%d notification(s) de réinitialisation, attendu 1", len(evs))
+	}
+
+	// l'audit porte un acteur `system` et le motif
+	items, _, err := e.svc.ListAudit(ctx, domain.AuditFilter{EntityID: u.ID, Action: "staff.reset_two_factor", Limit: 10})
+	if err != nil || len(items) != 1 {
+		t.Fatalf("audit : %d entrée(s), %v", len(items), err)
+	}
+	if items[0].ActorType != domain.ActorSystem {
+		t.Fatalf("acteur d'audit %q, attendu %q", items[0].ActorType, domain.ActorSystem)
+	}
+	if items[0].After["reason"] != "2FA et codes de secours perdus" {
+		t.Fatalf("motif absent de l'audit : %+v", items[0].After)
+	}
+}

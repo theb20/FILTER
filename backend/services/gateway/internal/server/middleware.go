@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bufio"
 	"crypto/rand"
 	"encoding/hex"
 	"log/slog"
@@ -110,19 +111,44 @@ func (s *Server) recoverPanics(next http.Handler) http.Handler {
 
 type statusRecorder struct {
 	http.ResponseWriter
-	status int
+	status   int
+	hijacked bool
+	onHijack func()
 }
 
 func (r *statusRecorder) WriteHeader(c int) { r.status = c; r.ResponseWriter.WriteHeader(c) }
+
+func (r *statusRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	hijacker, ok := r.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, http.ErrNotSupported
+	}
+	conn, rw, err := hijacker.Hijack()
+	if err == nil {
+		r.status = http.StatusSwitchingProtocols
+		r.hijacked = true
+		if r.onHijack != nil {
+			r.onHijack()
+		}
+	}
+	return conn, rw, err
+}
 
 func (s *Server) logging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: 200}
+		logRequest := func() {
+			s.log.LogAttrs(r.Context(), slog.LevelInfo, "requête", slog.String("method", r.Method), slog.String("path", r.URL.Path), slog.Int("status", rec.status),
+				slog.Duration("duration", time.Since(start)), slog.String("trace_id", infoFrom(r.Context()).TraceID), slog.String("ip", infoFrom(r.Context()).IP))
+		}
+		rec.onHijack = logRequest
 		next.ServeHTTP(rec, r)
+		if rec.hijacked {
+			return
+		}
 		// jamais de corps, de jeton ni de cookie : méthode, chemin (sans requête), statut, durée, trace
-		s.log.LogAttrs(r.Context(), slog.LevelInfo, "requête", slog.String("method", r.Method), slog.String("path", r.URL.Path), slog.Int("status", rec.status),
-			slog.Duration("duration", time.Since(start)), slog.String("trace_id", infoFrom(r.Context()).TraceID), slog.String("ip", infoFrom(r.Context()).IP))
+		logRequest()
 	})
 }
 
@@ -134,7 +160,7 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		if s.cfg.HSTS {
 			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		}
-		if strings.HasPrefix(r.URL.Path, "/v1/auth") || strings.HasPrefix(r.URL.Path, "/v1/me") {
+		if strings.HasPrefix(r.URL.Path, "/v1/auth") || strings.HasPrefix(r.URL.Path, "/v1/me") || strings.HasPrefix(r.URL.Path, "/v1/admin/notifications") {
 			h.Set("Cache-Control", "no-store")
 		}
 		next.ServeHTTP(w, r)
@@ -254,8 +280,8 @@ func (s *Server) rateLimit(next http.Handler) http.Handler {
 // attachmentBodyLimit : une pièce de 5 Mo en base64 (≈ 6,7 Mo) ; réservé à cette seule route d'envoi, réservée au personnel.
 const attachmentBodyLimit = 8 << 20
 
-// imageBodyLimit : une image de 5 Mo en base64 (≈ 6,7 Mo) ; envoi réservé au personnel.
-const imageBodyLimit = 8 << 20
+// imageBodyLimit : une vidéo de 25 Mo en base64 (≈ 33,4 Mo) ; envoi réservé au personnel.
+const imageBodyLimit = 36 << 20
 
 func (s *Server) bodyLimit(r *http.Request) int64 {
 	if r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/v1/admin/finance/operations/") && strings.HasSuffix(r.URL.Path, "/attachments") && attachmentBodyLimit > s.cfg.MaxBodyBytes {

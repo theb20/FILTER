@@ -13,7 +13,7 @@ export function LocalizedFields({ name, label, value, multiline = false, require
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium text-night">{label}</legend>
       {LANGS.map((l) => {
-        const props = { name: `${name}_${l.code}`, defaultValue: value?.[l.code] ?? "", required: required && l.required, className: inputCls.replace("mt-1.5", "mt-0"), "aria-label": `${label} (${l.label})` };
+        const props = { name: `${name}_${l.code}`, defaultValue: value?.[l.code] ?? "", required: required && l.required, autoComplete: "off" as const, className: inputCls.replace("mt-1.5", "mt-0"), "aria-label": `${label} (${l.label})` };
         return (
           <div key={l.code} className="flex items-start gap-2">
             <span className="mt-2 w-20 shrink-0 text-xs text-slate">{l.label}{required && l.required ? " *" : ""}</span>

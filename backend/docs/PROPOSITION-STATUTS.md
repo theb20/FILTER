@@ -19,7 +19,7 @@ Statut : **VALIDÉ** (avec la correction demandée : état d'attente de rembours
 | `refunded` | `paymentStatus = refunded` (ou `partially_refunded`) |
 | `preparing`, `shipped`, `delivered`, `cancelled` | inchangés |
 
-- `authorized` est **retiré** pour l'instant ; on l'ajoutera si la documentation GeniusPay confirme l'autorisation puis la capture.
+- `authorized` est **retiré** pour l'instant ; on l'ajoutera si la documentation CinetPay confirme l'autorisation puis la capture.
 - « En retard » est un **calcul** (`pending` et `dueAt` dépassé), pas un statut.
 - `refundPending = true` tant qu'un remboursement est `pending` ou `failed`. **État d'attente explicite** : une commande `cancelled` dont le paiement est `paid` ou `partially_refunded` a **toujours** `refundPending = true` (remboursement créé automatiquement à l'annulation, en attente ou échoué). Un remboursement échoué lève une alerte au backoffice (`RefundFailed`, `GET /admin/refunds?status=failed`, compteur du tableau de bord).
 
@@ -115,5 +115,5 @@ Test de mutation : retirer `refundPending` à l'annulation d'une commande payée
 
 ## 8. Points ouverts
 
-- **Litiges carte** (contestation d'un paiement) : hors périmètre, à traiter après réception de la documentation GeniusPay.
+- **Litiges carte** (contestation d'un paiement) : hors périmètre, à traiter après réception de la documentation CinetPay.
 - **Paiement tardif ou en double, expéditions partielles, source unique de la table** : proposition en attente de validation dans [PROPOSITION-CAS-LIMITES.md](PROPOSITION-CAS-LIMITES.md).

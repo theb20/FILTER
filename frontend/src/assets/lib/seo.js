@@ -46,9 +46,11 @@ function removeCanonical() {
  * Balises de la page courante.
  * - `path` : chemin canonique (sans domaine). Absent = page non indexable (pas de canonique).
  * - `noindex` : page privée ou utilitaire (compte, panier, connexion, recherche, 404) : `noindex, follow`.
- * @param {{ title: string, description?: string, path?: string | null, noindex?: boolean, image?: string | null, type?: string }} m
+ * - `shareTitle` : titre de l'aperçu de partage (WhatsApp, Facebook…) quand il diffère du titre de l'onglet.
+ * - `price` : prix affiché dans l'aperçu (balises product:price, lues par Facebook et WhatsApp).
+ * @param {{ title: string, description?: string, path?: string | null, noindex?: boolean, image?: string | null, type?: string, shareTitle?: string | null, imageAlt?: string | null, price?: { amount: number, currency: string } | null }} m
  */
-export function useSeo({ title, description = "", path = null, noindex = false, image = null, type = "website" }) {
+export function useSeo({ title, description = "", path = null, noindex = false, image = null, type = "website", shareTitle = null, imageAlt = null, price = null }) {
   useEffect(() => {
     if (!title) return;
     document.title = title;
@@ -57,15 +59,24 @@ export function useSeo({ title, description = "", path = null, noindex = false, 
     if (path && !noindex) setCanonical(absoluteUrl(path));
     else removeCanonical();
     const img = absoluteUrl(image || DEFAULT_IMAGE);
-    setMeta("property", "og:title", title);
+    setMeta("property", "og:title", shareTitle || title);
+    setMeta("property", "og:site_name", "Expertises Services Holding");
     setMeta("property", "og:description", description);
     setMeta("property", "og:type", type);
     setMeta("property", "og:url", absoluteUrl(path ?? (typeof window !== "undefined" ? window.location.pathname : "/")));
     setMeta("property", "og:image", img);
-    setMeta("name", "twitter:title", title);
+    setMeta("property", "og:image:alt", imageAlt || shareTitle || title);
+    if (price && price.amount > 0) {
+      setMeta("property", "product:price:amount", String(price.amount));
+      setMeta("property", "product:price:currency", price.currency);
+    } else {
+      document.head.querySelectorAll('meta[property^="product:price"]').forEach((n) => n.remove());
+    }
+    setMeta("name", "twitter:card", "summary_large_image");
+    setMeta("name", "twitter:title", shareTitle || title);
     setMeta("name", "twitter:description", description);
     setMeta("name", "twitter:image", img);
-  }, [title, description, path, noindex, image, type]);
+  }, [title, description, path, noindex, image, type, shareTitle, imageAlt, price?.amount, price?.currency]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** Page privée ou utilitaire : ni indexée, ni canonique (les liens restent suivis). @param {string} title */

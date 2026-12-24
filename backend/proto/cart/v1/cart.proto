@@ -31,6 +31,11 @@ message CartItem {
   bool orderable = 12;
   optional common.v1.Money price_at_add = 13;
   bool price_changed = 14;
+  // Disponibilité détaillée (Availability du contrat HTTP) : quantité si stock bas, délai d'expédition, délai de fabrication.
+  optional int64 availability_quantity = 15;
+  common.v1.DayRange ships_within_days = 16;
+  optional int32 lead_time_days = 17;
+  optional string image_alt = 18;
 }
 
 message CartAlert {

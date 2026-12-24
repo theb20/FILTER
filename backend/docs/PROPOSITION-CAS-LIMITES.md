@@ -86,7 +86,7 @@ Test de mutation : supprimer le remboursement automatique, faire rouvrir `voided
 
 1. Un paiement **tardif** sur commande annulée est **toujours remboursé** (ma proposition, conforme à ta demande). On ne « ressuscite » jamais la commande, même si le stock est encore disponible : correct ?
 2. Sous- ou sur-paiement : **non appliqué en entier puis remboursé** (ma proposition) plutôt qu'un encaissement partiel : correct ?
-3. Politique de relance du remboursement automatique : nombre d'essais et délai **[À REMPLIR]**. Selon GeniusPay, certains moyens (mobile money) pourraient ne pas être remboursables automatiquement : dans ce cas, alerte immédiate et traitement manuel.
+3. Politique de relance du remboursement automatique : nombre d'essais et délai **[À REMPLIR]**. Selon CinetPay, certains moyens (mobile money) pourraient ne pas être remboursables automatiquement : dans ce cas, alerte immédiate et traitement manuel.
 
 ---
 
@@ -128,6 +128,6 @@ Garde-fous contre toute divergence :
 
 ## 4. Points ouverts
 
-- **Litiges carte (contestation d'un paiement, « chargeback ») : hors périmètre** pour l'instant ; à traiter quand la documentation GeniusPay aura été fournie. Impacts à prévoir alors : statut de paiement ou indicateur de litige, délai de réponse, blocage de l'expédition, preuves à fournir.
-- Documentation GeniusPay (remboursements automatiques, autorisation puis capture).
+- **Litiges carte (contestation d'un paiement, « chargeback ») : hors périmètre** pour l'instant ; à traiter quand la documentation CinetPay aura été vérifiée. Impacts à prévoir alors : statut de paiement ou indicateur de litige, délai de réponse, blocage de l'expédition, preuves à fournir.
+- Documentation CinetPay (remboursements automatiques, autorisation puis capture).
 - Valeurs vides listées au §8 de `DECISIONS-PHASE2.md`.

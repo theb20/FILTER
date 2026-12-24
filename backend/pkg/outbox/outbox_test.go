@@ -271,3 +271,71 @@ func TestMigrationsDescendentEtRemontent(t *testing.T) {
 		t.Fatal("la contrainte CHECK sur subject doit refuser une valeur vide")
 	}
 }
+
+// Le relais doit partir sur NOTIFY, pas sur le ticker : l'intervalle est mis à une heure, seule la notification
+// émise par Publisher peut le réveiller.
+func TestRelaisReveilleParNotification(t *testing.T) {
+	pool := setup(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	bus := &fakeBus{}
+	go (&outbox.Relay{Pool: pool, Bus: bus, Interval: time.Hour}).Run(ctx)
+	time.Sleep(300 * time.Millisecond) // le temps que le LISTEN soit en place
+	publishN(t, pool, 1)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		bus.mu.Lock()
+		n := len(bus.got)
+		bus.mu.Unlock()
+		if n == 1 {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("aucune publication : le relais n'a pas été réveillé par la notification")
+}
+
+// Filet de sécurité : même sans notification (canal désactivé, ou notification perdue pendant une coupure), une
+// ligne écrite avant le démarrage du relais finit publiée grâce au ticker. Aucun message n'est perdu.
+func TestRelaisRattrapeSansNotification(t *testing.T) {
+	pool := setup(t)
+	publishN(t, pool, 2)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	bus := &fakeBus{}
+	go (&outbox.Relay{Pool: pool, Bus: bus, Interval: 200 * time.Millisecond, NotifyChannel: "-"}).Run(ctx)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if count(t, pool, "WHERE published_at IS NULL") == 0 {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("le filet du ticker n'a pas rattrapé les lignes non publiées")
+}
+
+// Une transaction annulée ne doit réveiller personne : Postgres n'émet la notification qu'à la validation.
+func TestNotificationAnnuleeAvecLaTransaction(t *testing.T) {
+	pool := setup(t)
+	ctx := context.Background()
+	boom := errors.New("boom")
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, `LISTEN `+outbox.DefaultNotifyChannel); err != nil {
+		t.Fatal(err)
+	}
+	_ = pgxtx.Run(ctx, pool, func(ctx context.Context) error {
+		if err := (&outbox.Publisher{}).Publish(ctx, ev); err != nil {
+			return err
+		}
+		return boom
+	})
+	wctx, cancel := context.WithTimeout(ctx, 700*time.Millisecond)
+	defer cancel()
+	if n, err := conn.Conn().WaitForNotification(wctx); err == nil {
+		t.Fatalf("notification reçue après annulation : %+v", n)
+	}
+}

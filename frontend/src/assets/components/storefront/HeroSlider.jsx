@@ -31,13 +31,13 @@ export default function HeroSlider({ slides }) {
       className="relative"
       data-guide="home-promos"
     >
-      <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:aspect-[2.5/1] lg:grid-cols-5 lg:grid-rows-2">
+      <ul className="grid grid-cols-2 gap-0 lg:aspect-[2.5/1] lg:grid-cols-5 lg:grid-rows-2">
         {visible.map((s, position) => {
           const featured = position === 0;
           return (
             <li
               key={s.key}
-              className={`min-w-0  overflow-hidden rounded-xl sm:rounded-2xl ${featured ? "col-span-2 min-h-[300px] sm:min-h-[380px] lg:row-span-2 lg:min-h-0" : "min-h-[180px] sm:min-h-[220px] lg:min-h-0"}`}
+              className={`min-w-0 overflow-hidden rounded-none ${featured ? "col-span-2 min-h-[300px] sm:min-h-[380px] lg:row-span-2 lg:min-h-0" : "min-h-[180px] sm:min-h-[220px] lg:min-h-0"}`}
             >
               <CardLink
                 to={s.to}

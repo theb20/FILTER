@@ -17,7 +17,7 @@ import (
 // DefaultLocale : langue obligatoire des textes par langue (le site retombe dessus quand une traduction manque).
 const DefaultLocale = "fr"
 
-// Field décrit un champ d'une collection. Types : str, text, slug, code, loc, int, num, bool, url, email, ts, uuid, enum, strs, uuids, items.
+// Field décrit un champ d'une collection. Types : str, text, slug, code, loc, int, num, bool, url, email, ts, uuid, enum, strs, media, uuids, items.
 type Field struct {
 	Name           string
 	Type           string
@@ -38,9 +38,10 @@ type Kind struct {
 }
 
 var (
-	slugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-	codeRe = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{2,63}$`)
-	langRe = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
+	slugRe            = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	codeRe            = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{2,63}$`)
+	langRe            = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
+	reviewMediaPathRe = regexp.MustCompile(`^/v1/files/[a-f0-9]{32}\.(png|jpg|webp|mp4|webm)$`)
 )
 
 func bad(field, msg string) error {
@@ -192,13 +193,17 @@ func (f Field) check(v any) (any, error) {
 			return nil, bad(f.Name, "doit être vrai ou faux")
 		}
 		return b, nil
-	case "strs", "uuids":
+	case "strs", "uuids", "media":
 		l, ok := v.([]any)
 		if !ok {
 			return nil, bad(f.Name, "doit être une liste")
 		}
-		if len(l) > 50 {
-			return nil, bad(f.Name, "50 éléments au maximum")
+		limit := 50
+		if f.Type == "media" {
+			limit = 30
+		}
+		if len(l) > limit {
+			return nil, bad(f.Name, fmt.Sprintf("%d éléments au maximum", limit))
 		}
 		out := make([]any, 0, len(l))
 		for _, x := range l {
@@ -212,6 +217,10 @@ func (f Field) check(v any) (any, error) {
 			if f.Type == "uuids" {
 				if _, err := uuid.Parse(s); err != nil {
 					return nil, bad(f.Name, "identifiant invalide : "+s)
+				}
+			} else if f.Type == "media" {
+				if !reviewMediaURL(s) {
+					return nil, bad(f.Name, "adresse de média invalide (https:// ou fichier du site)")
 				}
 			} else if len(s) > 80 {
 				return nil, bad(f.Name, "80 caractères au maximum par élément")
@@ -386,4 +395,11 @@ func mediaURL(u string) bool {
 	}
 	pu, err := url.Parse(u)
 	return err == nil && pu.Scheme == "https" && pu.Host != ""
+}
+
+func reviewMediaURL(u string) bool {
+	if !mediaURL(u) {
+		return false
+	}
+	return !strings.HasPrefix(u, "/v1/files/") || reviewMediaPathRe.MatchString(u)
 }

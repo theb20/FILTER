@@ -153,6 +153,18 @@ type Store interface {
 	QuotePaymentByMerchantTx(ctx context.Context, merchantTxID string) (*domain.QuotePayment, error)
 	QuotePayments(ctx context.Context, f PaymentFilter, limit, offset int) ([]*domain.QuotePayment, error)
 	CountQuotePayments(ctx context.Context, f PaymentFilter) (int, error)
+
+	// paiement des commandes
+	GetOrderPaymentSettings(ctx context.Context) (*domain.OrderPaymentSettings, error)
+	PutOrderPaymentSettings(ctx context.Context, p *domain.OrderPaymentSettings, by string) error
+	LockOrderPayments(ctx context.Context, orderID string) error // verrou transactionnel par commande
+	CreateOrderPayment(ctx context.Context, p *domain.OrderPayment) error
+	UpdateOrderPayment(ctx context.Context, p *domain.OrderPayment) error
+	OrderPaymentByID(ctx context.Context, id string, forUpdate bool) (*domain.OrderPayment, error)
+	OrderPaymentByKey(ctx context.Context, userID, key string) (*domain.OrderPayment, error)
+	OrderPaymentByMerchantTx(ctx context.Context, merchantTxID string) (*domain.OrderPayment, error)
+	OrderPayments(ctx context.Context, f OrderPaymentFilter, limit, offset int) ([]*domain.OrderPayment, error)
+	CountOrderPayments(ctx context.Context, f OrderPaymentFilter) (int, error)
 }
 
 type AccountFilter struct {

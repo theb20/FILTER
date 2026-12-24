@@ -35,13 +35,14 @@ var prototypes = map[string]func() proto.Message{
 	domain.EvSessionsRevoked:  func() proto.Message { return &eventsv1.SessionsRevoked{} },
 	domain.EvLoginSucceeded:   func() proto.Message { return &eventsv1.LoginSucceeded{} },
 
-	// Commandes et paiements : messages déclarés au contrat. Les sujets restent à confirmer le jour où le
-	// service producteur est construit ; la règle correspondante est « planifiée » et donc inerte.
-	domain.EvOrderPlaced:     func() proto.Message { return &eventsv1.OrderPlaced{} },
-	domain.EvOrderPaid:       func() proto.Message { return &eventsv1.OrderPaid{} },
-	domain.EvOrderCancelled:  func() proto.Message { return &eventsv1.OrderCancelled{} },
-	domain.EvPaymentFailed:   func() proto.Message { return &eventsv1.PaymentFailed{} },
-	domain.EvRefundSucceeded: func() proto.Message { return &eventsv1.RefundSucceeded{} },
+	// Commandes (service orders) et leurs paiements (service finance).
+	domain.EvOrderPlaced:         func() proto.Message { return &eventsv1.OrderPlaced{} },
+	domain.EvOrderPaid:           func() proto.Message { return &eventsv1.OrderPaid{} },
+	domain.EvOrderStatusChanged:  func() proto.Message { return &eventsv1.OrderStatusChanged{} },
+	domain.EvOrderCancelled:      func() proto.Message { return &eventsv1.OrderCancelled{} },
+	domain.EvOrderPaymentExpired: func() proto.Message { return &eventsv1.OrderPaymentExpired{} },
+	domain.EvPaymentFailed:       func() proto.Message { return &eventsv1.PaymentFailed{} },
+	domain.EvRefundSucceeded:     func() proto.Message { return &eventsv1.RefundSucceeded{} },
 
 	// Paiement d'un devis : publié par le service finance.
 	domain.EvQuotePaymentConfirmed: func() proto.Message { return &eventsv1.QuotePaymentConfirmed{} },
@@ -206,7 +207,13 @@ func money(m protoreflect.Message) string {
 	if amount == nil || currency == nil || amount.Kind() != protoreflect.StringKind {
 		return ""
 	}
-	return strings.TrimSpace(m.Get(amount).String() + " " + m.Get(currency).String())
+	a, c := strings.TrimSpace(m.Get(amount).String()), m.Get(currency).String()
+	// Montant entier (franc CFA, sans centimes) : rendu lisible, « 45 000 F CFA ». Tout autre montant est
+	// recopié tel quel.
+	if v, err := strconv.ParseInt(a, 10, 64); err == nil && v >= 0 {
+		return wholeAmount(v, c)
+	}
+	return strings.TrimSpace(a + " " + c)
 }
 
 // wholeAmount écrit un montant entier avec ses milliers séparés par une espace insécable, suivi de la devise

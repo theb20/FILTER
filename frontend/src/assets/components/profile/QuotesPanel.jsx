@@ -6,6 +6,7 @@ import { useNotify } from "../../configurations/notificationContext.js";
 import { useAuth } from "../../store/authStore.js";
 import QuoteDocument from "../QuoteDocument.jsx";
 import QuotePayBlock from "./QuotePayBlock.jsx";
+import QuoteDecision from "./QuoteDecision.jsx";
 import OrderTracker from "../tracker/OrderTracker.jsx";
 import { Box, Clipboard, House, Truck } from "../tracker/Illustrations.jsx";
 import { btnDark, btnPrimary, card, cardTitle, fmtDate } from "./ui.js";
@@ -93,6 +94,11 @@ export default function QuotesPanel({ user, fullName }) {
                   titleAccent={q.reference ? `#${q.reference}` : q.subject || ""}
                   meta={[[t("profile.track.sent"), fmtDate(lang, q.createdAt)], [t("profile.track.lines"), String(q.itemCount ?? 0)], ...(q.updatedAt ? [[t("profile.track.updated"), fmtDate(lang, q.updatedAt)]] : [])]}
                 />
+                {q.decision && q.decision.kind !== "accepted" && q.status !== "quoted" && (
+                  <p className="mt-3 rounded-[8px] bg-gray-50 p-3 text-sm text-gray-700">
+                    {t(`quote.decide.state.${q.decision.kind}`)}{q.decision.note ? ` « ${q.decision.note} »` : ""}
+                  </p>
+                )}
                 {q.quote && (
                   <div className="mt-3 rounded-[10px] border border-green-200 bg-green-50 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -103,7 +109,9 @@ export default function QuotesPanel({ user, fullName }) {
                       </div>
                     </div>
                     {openQuote === q.id && <div className="mt-4"><QuoteDocument quote={q.quote} request={q} customer={fullName || user?.email || ""} /></div>}
-                    {q.payment && <QuotePayBlock requestId={q.id} quoteNumber={q.quote.number || ""} state={q.payment} onChanged={() => setVersion((v) => v + 1)} />}
+                    {q.decision?.kind === "accepted" && <p className="mt-3 text-sm font-medium text-green-900">{t("quote.decide.accepted")}</p>}
+                    {q.status === "quoted" && q.decision?.kind !== "accepted" && <QuoteDecision request={q} onChanged={() => setVersion((v) => v + 1)} />}
+                    {q.payment && (q.status !== "quoted" || q.decision?.kind === "accepted") && <QuotePayBlock requestId={q.id} quoteNumber={q.quote.number || ""} state={q.payment} onChanged={() => setVersion((v) => v + 1)} />}
                   </div>
                 )}
               </li>

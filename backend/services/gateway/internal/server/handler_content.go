@@ -229,6 +229,19 @@ func pickLoc(v any, locale string) string {
 func str(m map[string]any, k string) string { s, _ := m[k].(string); return s }
 func num(m map[string]any, k string) int64  { n, _ := m[k].(float64); return int64(n) }
 func flag(m map[string]any, k string) bool  { b, _ := m[k].(bool); return b }
+func stringList(v any) []string {
+	items, ok := v.([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		if value, ok := item.(string); ok {
+			out = append(out, value)
+		}
+	}
+	return out
+}
 
 // publicAll lit toutes les pages d'une collection filtrée (collections de taille modeste).
 func (h *handler) publicAll(ctx context.Context, kind string, where map[string]string) ([]*pb.Document, error) {
@@ -276,6 +289,20 @@ func (h *handler) ListHomePartners(ctx context.Context) (api.ListHomePartnersRes
 	for _, d := range docs {
 		m := d.GetData().AsMap()
 		out = append(out, api.PublicHomePartner{ID: uuidOf(d.GetId()), Name: str(m["name"]), LogoUrl: str(m["logoUrl"]), Link: api.NewOptString(str(m["link"]))})
+	}
+	return &out, nil
+}
+
+func (h *handler) ListWeekSelections(ctx context.Context) (api.ListWeekSelectionsRes, error) {
+	docs, err := h.publicAll(ctx, "week_selection", map[string]string{"published": "true"})
+	if err != nil {
+		return nil, err
+	}
+	str := func(v any) string { s, _ := v.(string); return s }
+	out := api.ListWeekSelectionsOKApplicationJSON{}
+	for _, d := range docs {
+		m := d.GetData().AsMap()
+		out = append(out, api.PublicWeekSelection{ID: uuidOf(d.GetId()), Title: str(m["title"]), ImageUrl: str(m["imageUrl"]), Link: api.NewOptString(str(m["link"]))})
 	}
 	return &out, nil
 }
@@ -568,9 +595,9 @@ func (h *handler) ListProductReviews(ctx context.Context, p api.ListProductRevie
 	return h.reviews(ctx, map[string]string{"status": "published", "productId": p.ID.String()})
 }
 
-// ListSiteReviews : témoignages publiés qui ne concernent pas un produit précis (page d'accueil).
+// ListSiteReviews : tous les avis publiés, pour la section centralisée de l'accueil.
 func (h *handler) ListSiteReviews(ctx context.Context, _ api.ListSiteReviewsParams) (api.ListSiteReviewsRes, error) {
-	return h.reviews(ctx, map[string]string{"status": "published", "productId": ""})
+	return h.reviews(ctx, map[string]string{"status": "published"})
 }
 
 func (h *handler) reviews(ctx context.Context, where map[string]string) (*api.PublicReviewList, error) {
@@ -582,7 +609,7 @@ func (h *handler) reviews(ctx context.Context, where map[string]string) (*api.Pu
 	var sum int64
 	for _, d := range docs {
 		m := d.GetData().AsMap()
-		r := api.PublicReview{ID: uuidOf(d.GetId()), Rating: num(m, "rating"), Title: str(m, "title"), Text: str(m, "text"), Author: str(m, "author"), Verified: flag(m, "verified"), Date: d.GetCreatedAt().AsTime()}
+		r := api.PublicReview{ID: uuidOf(d.GetId()), Rating: num(m, "rating"), Title: str(m, "title"), Text: str(m, "text"), Author: str(m, "author"), Verified: flag(m, "verified"), Media: stringList(m["media"]), Date: d.GetCreatedAt().AsTime()}
 		if s := str(m, "company"); s != "" {
 			r.Company = api.NewOptString(s)
 		}

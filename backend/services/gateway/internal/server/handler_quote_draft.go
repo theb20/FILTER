@@ -175,6 +175,7 @@ func (h *handler) ListMyQuoteRequests(ctx context.Context) (api.ListMyQuoteReque
 			if v := str(m, "company"); v != "" {
 				it.Company = api.NewOptString(v)
 			}
+			it.Decision = myDecision(m)
 			// Le devis chiffré n'est visible du client qu'une fois ENVOYÉ (les brouillons et les notes internes ne sortent jamais).
 			if st := str(m, "status"); st == "quoted" || st == "closed" {
 				if r, err := c.GetDocument(ctx, &pb.GetDocumentRequest{Kind: "quote_response", IdOrKey: d.GetId()}); err == nil {

@@ -52,7 +52,7 @@ type Store struct{ Pool *pgxpool.Pool }
 var _ application.Store = (*Store)(nil)
 
 func New(ctx context.Context, url string) (*Store, error) {
-	p, err := pgxpool.New(ctx, url)
+	p, err := pgxtx.NewPool(ctx, url)
 	if err != nil {
 		return nil, err
 	}

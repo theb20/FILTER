@@ -15,8 +15,9 @@ services:
       GATEWAY_ADDR: ":8080"
       IDENTITY_ADDR: identity:9001
       NOTIFICATION_ADDR: notification:9007
+      NATS_URL: nats://nats:4222
       REDIS_URL: redis://redis:6379/0 # limitation de débit partagée (obligatoire hors développement)
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3100}
       SITE_URL: ${SITE_URL:-http://localhost:5173} # page de retour après un paiement Mobile Money
       SEARCH_NETWORK_PEPPER: ${SEARCH_NETWORK_PEPPER:-}
       COOKIE_SECURE: "false" # développement en http ; la production exige Secure
@@ -24,6 +25,7 @@ services:
     depends_on:
       identity: { condition: service_started }
       notification: { condition: service_started }
+      nats: { condition: service_healthy }
       redis: { condition: service_healthy }
     networks: [internal]
 
@@ -60,11 +62,12 @@ services:
     environment:
       ENV: dev
       DATABASE_URL: postgres://filterfinder:${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans Infisical}@postgres:5432/notification?sslmode=disable
+      IDENTITY_ADDR: identity:9001
       NATS_URL: nats://nats:4222
       RESEND_API_KEY: ${RESEND_API_KEY:?définir RESEND_API_KEY dans Infisical (sans elle, aucun e-mail ne part)}
-      MAIL_FROM: ${MAIL_FROM:-FilterFinder <onboarding@resend.dev>}
+      MAIL_FROM: ${MAIL_FROM:-Expertises Services Holding <onboarding@resend.dev>}
       MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
-      BRAND_NAME: ${BRAND_NAME:-FilterFinder}
+      BRAND_NAME: ${BRAND_NAME:-Expertises Services Holding}
       SITE_URL: ${SITE_URL:-http://localhost:5173}
       BACKOFFICE_URL: ${BACKOFFICE_URL:-http://localhost:3100}
       NOTIFICATION_HTTP_ADDR: ":9006"
@@ -83,6 +86,7 @@ services:
       retries: 10
     depends_on:
       postgres: { condition: service_healthy }
+      identity: { condition: service_started }
       nats: { condition: service_healthy }
     networks: [internal]
 

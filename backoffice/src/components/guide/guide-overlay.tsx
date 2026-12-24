@@ -122,10 +122,10 @@ export default function GuideOverlay() {
         role="dialog"
         aria-modal="false"
         aria-labelledby="guide-title"
-        aria-describedby="guide-text"
+        aria-describedby={step.details?.length ? "guide-text guide-details" : "guide-text"}
         tabIndex={-1}
-        style={{ outline: "none" }}
-        className="pointer-events-auto absolute left-0 top-0 rounded-xl border border-line bg-white p-4 shadow-2xl outline-none sm:p-5"
+        style={{ outline: "none", maxHeight: "calc(100dvh - 16px)" }}
+        className="pointer-events-auto absolute left-0 top-0 overflow-y-auto overscroll-contain rounded-xl border border-line bg-white p-4 shadow-2xl outline-none sm:p-5"
       >
         <div className="mb-3 flex items-center gap-3" data-step-content>
           <div role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={index + 1} aria-label={`Étape ${index + 1} sur ${total}`} className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate/15">
@@ -142,12 +142,17 @@ export default function GuideOverlay() {
         <div aria-live="polite">
           <h2 id="guide-title" data-step-content className="text-base font-semibold text-night">{step.title}</h2>
           <p id="guide-text" data-step-content className="mt-1.5 text-sm leading-relaxed text-slate">{step.text}</p>
+          {!!step.details?.length && (
+            <ul id="guide-details" data-step-content className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate">
+              {step.details.map((detail) => <li key={detail}>{detail}</li>)}
+            </ul>
+          )}
         </div>
         <div className="mt-4 flex items-center justify-between gap-2" data-step-content>
           <button type="button" onClick={() => { setEnabled(false); }} className="text-xs text-slate underline-offset-2 hover:text-night hover:underline">Ne plus afficher</button>
           <div className="flex gap-2">
             <button type="button" onClick={prev} disabled={index === 0} className="rounded-lg border border-line bg-white px-3 py-1.5 text-sm font-medium text-night transition hover:bg-page disabled:cursor-not-allowed disabled:opacity-40">Précédent</button>
-            <button type="button" onClick={isLast ? stop : next} className="rounded-lg bg-action px-3.5 py-1.5 text-sm font-semibold text-night transition hover:bg-action-dark">{isLast ? "Terminer" : "Suivant"}</button>
+            <button type="button" onClick={isLast ? stop : next} className="rounded-md bg-action px-3.5 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-action-dark">{isLast ? "Terminer" : "Suivant"}</button>
           </div>
         </div>
       </section>

@@ -98,3 +98,22 @@ describe("ratingsById", () => {
     expect(m.get("p1")).toEqual({ average: 4.3, count: 3 });
   });
 });
+
+describe("meilleures ventes et recommandations", () => {
+  const p = (id, path, category = path[path.length - 1]) => ({ id, categoryPath: path, category, categoryName: category });
+  it("regroupe par rayon dans l'ordre du classement", async () => {
+    const { bestSellerTabs } = await import("./storefront.js");
+    const tabs = bestSellerTabs([p("a", ["energie", "onduleurs-ups"]), p("b", ["epi", "protection-mains"]), p("c", ["energie", "solaire"])], [{ slug: "energie", name: "Énergie" }]);
+    expect(tabs.map((t) => t.slug)).toEqual(["energie", "epi"]);
+    expect(tabs[0].name).toBe("Énergie");
+    expect(tabs[0].products.map((x) => x.id)).toEqual(["a", "c"]);
+    expect(tabs[1].name).toBe("protection-mains"); // rayon absent de l'arbre : nom de la catégorie du produit
+  });
+  it("filtre selon les rayons préférés, tout sans préférence", async () => {
+    const { preferredProducts } = await import("./storefront.js");
+    const list = [p("a", ["energie", "onduleurs-ups"]), p("b", ["epi", "protection-mains"])];
+    expect(preferredProducts(list, []).length).toBe(2);
+    expect(preferredProducts(list, ["epi"]).map((x) => x.id)).toEqual(["b"]);
+    expect(preferredProducts(list, ["onduleurs-ups"]).map((x) => x.id)).toEqual(["a"]);
+  });
+});

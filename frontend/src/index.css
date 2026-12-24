@@ -200,6 +200,53 @@ input::placeholder {
 @keyframes hero-progress { from { width: 0 } to { width: 100% } }
 .hero-progress { animation-name: hero-progress; animation-timing-function: linear; animation-fill-mode: forwards; width: 0; }
 
+/* Accueil : colonnes d'avis qui défilent en sens alternés. */
+@keyframes review-scroll-up {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+@keyframes review-scroll-down {
+  from { transform: translateY(-50%); }
+  to { transform: translateY(0); }
+}
+.review-column-viewport {
+  height: 340px;
+  overflow: hidden;
+  border-radius: 16px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+}
+.review-column-track {
+  display: flex;
+  flex-direction: column;
+  animation: review-scroll-up 34s linear infinite;
+}
+.review-column-track[data-direction="down"] { animation-name: review-scroll-down; }
+.review-column-viewport:hover .review-column-track,
+.review-column-viewport:focus-within .review-column-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .review-column-track { animation: none; }
+}
+
+@keyframes header-placeholder-flip {
+  from {
+    opacity: 0;
+    transform: perspective(600px) rotateX(-90deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(600px) rotateX(0);
+  }
+}
+.header-search-placeholder-flip {
+  animation: header-placeholder-flip 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  backface-visibility: hidden;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .header-search-placeholder-flip { animation: none; }
+}
+
 /* ── Devis : mise en page du document et impression ──
    La copie imprimée est placée en fin de <body> (hors de la mise en page du site) : c'est le seul élément imprimé.
    `print-color-adjust: exact` force les aplats de couleur à sortir même si « Graphiques d'arrière-plan » est décoché. */

@@ -23,14 +23,42 @@ const SITE_URL = (process.env.SITE_URL || process.env.VITE_SITE_URL || "https://
 const API = (process.env.PRERENDER_API || "http://127.0.0.1:8080").replace(/\/+$/, "");
 const PORT = Number(process.env.PRERENDER_PORT || 4179);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
-const CONCURRENCY = 4;
+const CONCURRENCY = 2;
+const API_RETRIES = 3;
+const TRANSIENT_API_STATUSES = new Set([429, 502, 503, 504]);
+const prerenderApiCache = new Map();
 
 const log = (...a) => console.log("[pré-rendu]", ...a);
 
+function retryDelay(response, attempt) {
+  const retryAfter = response.headers.get("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    const retryAt = Number.isFinite(seconds) ? Date.now() + seconds * 1000 : Date.parse(retryAfter);
+    if (Number.isFinite(retryAt)) return Math.min(30_000, Math.max(0, retryAt - Date.now()));
+  }
+  return 500 * 2 ** attempt;
+}
+
 async function api(path) {
-  const r = await fetch(`${API}/v1${path}`, { headers: { Accept: "application/json", "Accept-Language": "fr" } });
-  if (!r.ok) throw Object.assign(new Error(`${path} → ${r.status}`), { status: r.status });
-  return r.json();
+  for (let attempt = 0; attempt < API_RETRIES; attempt++) {
+    let response;
+    try {
+      response = await fetch(`${API}/v1${path}`, { headers: { Accept: "application/json", "Accept-Language": "fr" } });
+    } catch (error) {
+      if (attempt === API_RETRIES - 1) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+      continue;
+    }
+    if (!response.ok) {
+      const error = Object.assign(new Error(`${path} → ${response.status}`), { status: response.status });
+      if (!TRANSIENT_API_STATUSES.has(response.status) || attempt === API_RETRIES - 1) throw error;
+      await new Promise((resolve) => setTimeout(resolve, retryDelay(response, attempt)));
+      continue;
+    }
+    return response.json();
+  }
+  throw new Error(`API indisponible après ${API_RETRIES} tentatives : ${path}`);
 }
 async function all(path) {
   const out = [];
@@ -111,6 +139,28 @@ const fileFor = (path) => (path === "/" ? HOME_TMP : join(DIST, `${decodeURIComp
 
 async function render(browser, route) {
   const ctx = await browser.newContext({ locale: "fr-FR", reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
+  await ctx.route(`${ORIGIN}/v1/**`, async (intercepted) => {
+    const request = intercepted.request();
+    const requestHeaders = request.headers();
+    if (request.method() !== "GET" || requestHeaders.authorization) {
+      await intercepted.continue();
+      return;
+    }
+
+    const cacheKey = `${request.url()}|${requestHeaders["accept-language"] ?? ""}`;
+    const cached = prerenderApiCache.get(cacheKey);
+    if (cached) {
+      await intercepted.fulfill(cached);
+      return;
+    }
+
+    const response = await intercepted.fetch();
+    const body = await response.body();
+    const headers = response.headers();
+    const result = { status: response.status(), headers, body };
+    if (response.ok() && !headers["set-cookie"]) prerenderApiCache.set(cacheKey, result);
+    await intercepted.fulfill(result);
+  });
   // Le bandeau de cookies et la langue enregistrée ne doivent pas figer dans le HTML : choix « nécessaires seulement ».
   await ctx.addInitScript(() => {
     try {
@@ -119,7 +169,18 @@ async function render(browser, route) {
   });
   const page = await ctx.newPage();
   const errors = [];
+  const productApiFailures = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (
+      url.origin === ORIGIN &&
+      /^\/v1\/products\/[^/]+$/.test(url.pathname) &&
+      TRANSIENT_API_STATUSES.has(response.status())
+    ) {
+      productApiFailures.push({ path: url.pathname, status: response.status() });
+    }
+  });
   try {
     const res = await page.goto(ORIGIN + route.path, { waitUntil: "networkidle", timeout: 30000 });
     if (!res || !res.ok()) throw new Error(`HTTP ${res?.status()}`);
@@ -131,6 +192,10 @@ async function render(browser, route) {
       title: document.title,
       h1: document.querySelectorAll("h1").length,
     }));
+    if (productApiFailures.length) {
+      const failure = productApiFailures[0];
+      return { ...route, skipped: `API ${failure.status} ${failure.path}` };
+    }
     if (/noindex/.test(meta.robots)) return { ...route, skipped: "noindex", meta };
     if (errors.length) return { ...route, skipped: `erreur JS : ${errors[0]}`, meta };
     // Seul l'EN-TÊTE de la page est figé (titre, description, robots, canonique, aperçus de partage, données
@@ -141,7 +206,7 @@ async function render(browser, route) {
       return {
         title: document.title,
         tags: [
-          ...pick('meta[name="description"], meta[name="robots"], link[rel="canonical"], meta[property^="og:"], meta[name^="twitter:"]'),
+          ...pick('meta[name="description"], meta[name="robots"], link[rel="canonical"], meta[property^="og:"], meta[property^="product:"], meta[name^="twitter:"]'),
           ...[...document.querySelectorAll('script[type="application/ld+json"]')].map((n) => `<script type="application/ld+json" data-prerender>${n.textContent}</script>`),
         ],
       };
@@ -184,6 +249,11 @@ async function main() {
   } finally {
     await browser.close();
     preview.kill();
+  }
+
+  const failedProductRequests = results.filter((r) => r.skipped?.startsWith("API "));
+  if (failedProductRequests.length) {
+    throw new Error(`${failedProductRequests.length} fiche(s) produit non pré-rendue(s) : l’API a renvoyé une erreur temporaire`);
   }
 
   if (results.some((r) => r.path === "/" && !r.skipped)) await rename(HOME_TMP, join(DIST, "index.html"));

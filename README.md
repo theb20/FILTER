@@ -117,3 +117,38 @@ Ce projet et tout son contenu (code source, images, textes, designs, logos, donn
 - Toute utilisation non autorisée pourra entraîner des **poursuites légales** conformément aux lois sur la propriété intellectuelle.
 
 Pour obtenir une autorisation ou une licence d’utilisation, contactez : **contact@filterfinder.com**.
+
+
+Les services se mettent à jour avec la même commande : ./deploy.sh sans argument recompile les 7 services du backend et les renvoie sur Railway, avec le backoffice et le site.
+
+Quand tu changes du code
+
+Tu modifies ton code, par exemple dans backend/services/catalog/.
+Tu lances, depuis le dossier FILTER :
+
+./deploy.sh                # tout : les 7 services + backoffice + site
+./deploy.sh catalog        # ou seulement le service modifié (plus rapide)
+Railway remplace l'ancienne version par la nouvelle, avec environ 10 secondes de bascule. Les données de la base ne sont pas touchées.
+Si tu ne sais pas quel service tu as modifié, lance ./deploy.sh sans argument.
+
+Correspondance entre dossiers et services Railway
+
+Dossier modifié	Commande
+backend/services/identity/	./deploy.sh identity
+backend/services/catalog/	./deploy.sh catalog
+backend/services/content/	./deploy.sh content
+backend/services/finance/	./deploy.sh finance
+backend/services/notification/	./deploy.sh notification
+backend/services/sourcing/	./deploy.sh sourcing
+backend/services/gateway/ ou backend/api/ (contrat)	./deploy.sh gateway (+ le service concerné)
+backoffice/	./deploy.sh backoffice
+frontend/	./deploy.sh site
+Quand tu changes un réglage ou une clé (par exemple les clés CinetPay)
+
+Pas besoin de redéployer le code. Ouvre Railway → projet content-abundance → le service (par exemple ff-finance) → onglet Variables, modifie la valeur, puis clique sur Deploy quand Railway le propose. Tu peux aussi me demander de le faire depuis Infisical.
+
+Pour vérifier qu'un service tourne bien après une mise à jour
+
+
+railway logs -s ff-catalog
+Tu dois voir « catalog démarré ». Remplace ff-catalog par le service voulu.

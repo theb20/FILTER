@@ -47,6 +47,8 @@ export type Product = {
 };
 export type ProductPage = { items: Product[]; page: PageInfo };
 export type ProductVersion = { version: number; at: string; actorId: string | null; action: string; changes: Record<string, { before: unknown; after: unknown; origin: string }> };
+export type StockLevel = { productId: string; sku: string; warehouseId: string; onHand: number; reserved: number; available: number; updatedAt: string };
+export type StockPage = { items: StockLevel[]; page: PageInfo };
 
 export const PRODUCT_STATUS_LABEL: Record<ProductStatus, string> = { draft: "Brouillon", review: "À valider", active: "Publié", archived: "Archivé" };
 export const PRODUCT_STATUS_TONE: Record<ProductStatus, "off" | "warn" | "ok" | "info"> = { draft: "off", review: "warn", active: "ok", archived: "info" };

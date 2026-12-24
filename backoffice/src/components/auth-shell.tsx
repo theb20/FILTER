@@ -1,31 +1,31 @@
+import { Building2 } from "lucide-react";
+
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-      <section className="relative hidden flex-col justify-between overflow-hidden bg-night p-12 text-white lg:flex">
+    <main className="grid min-h-screen bg-page lg:grid-cols-[minmax(0,1.1fr)_minmax(380px,0.9fr)]">
+      <section className="hidden flex-col justify-between border-r border-line bg-white p-10 text-night lg:flex xl:p-14">
         <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded bg-action text-lg font-bold text-night">F</span>
-          <span className="text-lg font-medium tracking-wide">FilterFinder</span>
+          <span className="grid h-10 w-10 place-items-center rounded-md bg-blue-50 text-blue-700"><Building2 className="h-5 w-5" aria-hidden /></span>
+          <span className="text-base font-semibold tracking-tight">Expertises Services Holding</span>
         </div>
         <div>
-          <p className="text-4xl font-bold leading-tight">
+          <p className="max-w-xl text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
             Pilotez le catalogue,
             <br />
             les commandes et les clients.
           </p>
-          <p className="mt-4 max-w-md text-white/60">Espace réservé au personnel. Accès protégé par une double authentification.</p>
+          <p className="mt-4 max-w-md text-sm leading-6 text-slate">Espace réservé au personnel. Accès protégé par une double authentification.</p>
         </div>
-        <p className="text-sm text-white/40">Holding Ledan &amp; Associé · Abidjan</p>
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-action/10" />
-        <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-white/5" />
+        <p className="text-xs text-slate">Holding Ledan &amp; Associé · Abidjan</p>
       </section>
-      <section className="flex items-center justify-center bg-white p-6 sm:p-10">
-        <div className="w-full max-w-sm">{children}</div>
+      <section className="flex items-center justify-center p-5 sm:p-8 lg:bg-page">
+        <div className="w-full max-w-sm rounded-lg border border-line bg-white p-6 shadow-card sm:p-8">{children}</div>
       </section>
     </main>
   );
 }
 
 export const inputClass =
-  "mt-1.5 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-night placeholder:text-slate/40 transition focus:border-link focus:outline-none focus:ring-2 focus:ring-link/20";
+  "mt-1.5 w-full rounded-md border border-line bg-white px-3 py-2.5 text-night placeholder:text-slate/50 transition-colors focus:border-action focus:outline-none focus:ring-2 focus:ring-action/15";
 export const buttonClass =
-  "w-full rounded-lg bg-action px-4 py-3 font-semibold text-night shadow-sm transition hover:bg-action-dark active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-60";
+  "w-full rounded-md bg-action px-4 py-3 font-semibold text-white transition-colors hover:bg-action-dark disabled:cursor-not-allowed disabled:opacity-60";

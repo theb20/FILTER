@@ -25,6 +25,8 @@ export function formToBody(fields: FieldDef[], form: FormData, only?: string[] |
       if (raw(f.name) !== "") out[f.name] = Number(raw(f.name));
     } else if (t === "ts") {
       if (raw(f.name)) out[f.name] = new Date(`${raw(f.name)}:00Z`).toISOString();
+    } else if (t === "media") {
+      out[f.name] = form.getAll(f.name).map((value) => String(value).trim()).filter(Boolean);
     } else if (t === "strs" || t === "uuids") {
       const l = raw(f.name).split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
       if (l.length) out[f.name] = l;

@@ -38,7 +38,7 @@ export default function QuotePayments({ requestId, payments, due, canReconcile, 
         <div className="rounded-lg bg-page p-3"><dt className={lab}>Encaissé</dt><dd className="mt-1 font-semibold tabular-nums text-[#007a52]">{money(paid)}</dd></div>
         <div className="rounded-lg bg-page p-3"><dt className={lab}>Reste</dt><dd className="mt-1 font-semibold tabular-nums text-night">{money(left)}</dd></div>
       </dl>
-      {paid > due && <p className="rounded-lg bg-action/20 px-3 py-2 text-sm text-[#7a5a00]">Le client a payé plus que le montant dû ({money(paid - due)} de trop) : prévoyez un remboursement ou un avoir.</p>}
+      {paid > due && <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">Le client a payé plus que le montant dû ({money(paid - due)} de trop) : prévoyez un remboursement ou un avoir.</p>}
       {payments.length === 0 ? <p className="text-sm text-slate">Aucun paiement pour ce devis.</p> : (
         <ul className="divide-y divide-line">
           {payments.map((p) => {

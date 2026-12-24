@@ -5,9 +5,11 @@ import { login } from "@/app/login/actions";
 import { inputClass } from "./auth-shell";
 import { FormError } from "./form-error";
 import { SubmitButton } from "./submit-button";
+import { useActionNotification } from "@/components/ui/notifications";
 
 export function LoginForm({ expired }: { expired?: boolean }) {
   const [state, action] = useActionState(login, undefined);
+  useActionNotification(state);
   return (
     <form action={action} className="space-y-5">
       <div>

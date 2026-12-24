@@ -37,11 +37,12 @@ function Group({ title, children, defaultOpen = true }) {
 export default function FilterRail({
   categories, brands, sectors,
   cats, selectedBrands, selectedSectors, inStockOnly,
-  catCounts, brandCounts, stockCount,
-  onToggleCat, onToggleBrand, onToggleSector, onToggleStock, onClear,
+  catCounts, brandCounts, stockCount, promotedOnly, promotedCount, minRating, ratingCount,
+  minPrice, maxPrice, minPriceBound, maxPriceBound,
+  onToggleCat, onToggleBrand, onToggleSector, onToggleStock, onTogglePromoted, onToggleRating, onPriceChange, onClear,
   activeChips, inDrawer = false,
 }) {
-  const { t } = useI18n();
+  const { t, formatPrice } = useI18n();
   const [brandQuery, setBrandQuery] = useState("");
   const [allBrands, setAllBrands] = useState(false);
 
@@ -82,6 +83,68 @@ export default function FilterRail({
       )}
 
       <div className={activeChips.length > 0 ? "" : "pt-2.5"}>
+        <Group title={t("list.promotions")}>
+          <Facet checked={promotedOnly} count={promotedCount} onChange={onTogglePromoted}>{t("list.activePromotions")}</Facet>
+        </Group>
+
+        {maxPriceBound > minPriceBound && (
+          <Group title={t("list.price")}>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-[11px] text-gray-500">
+                {t("list.priceMin")}
+                <input
+                  type="number"
+                  min={minPriceBound}
+                  max={maxPriceBound}
+                  value={minPrice ?? ""}
+                  onChange={(e) => onPriceChange("minPrice", e.target.value === "" ? null : Number(e.target.value))}
+                  className="mt-1 w-full rounded-[5px] border border-gray-200 bg-[#f7f8fa] px-2 py-1.5 text-[13px] text-night outline-none focus:border-link"
+                />
+              </label>
+              <label className="text-[11px] text-gray-500">
+                {t("list.priceMax")}
+                <input
+                  type="number"
+                  min={minPriceBound}
+                  max={maxPriceBound}
+                  value={maxPrice ?? ""}
+                  onChange={(e) => onPriceChange("maxPrice", e.target.value === "" ? null : Number(e.target.value))}
+                  className="mt-1 w-full rounded-[5px] border border-gray-200 bg-[#f7f8fa] px-2 py-1.5 text-[13px] text-night outline-none focus:border-link"
+                />
+              </label>
+            </div>
+            <div className="mt-2 space-y-1">
+              <input
+                type="range"
+                min={minPriceBound}
+                max={maxPrice ?? maxPriceBound}
+                step={Math.max(1, Math.round((maxPriceBound - minPriceBound) / 100))}
+                value={minPrice ?? minPriceBound}
+                onChange={(e) => onPriceChange("minPrice", Number(e.target.value))}
+                aria-label={t("list.priceMin")}
+                className="h-1 w-full accent-link"
+              />
+              <input
+                type="range"
+                min={minPrice ?? minPriceBound}
+                max={maxPriceBound}
+                step={Math.max(1, Math.round((maxPriceBound - minPriceBound) / 100))}
+                value={maxPrice ?? maxPriceBound}
+                onChange={(e) => onPriceChange("maxPrice", Number(e.target.value))}
+                aria-label={t("list.priceMax")}
+                className="h-1 w-full accent-link"
+              />
+            </div>
+            <p className="mt-1 text-center text-[11px] text-gray-600">
+              {formatPrice(minPrice ?? minPriceBound)} – {formatPrice(maxPrice ?? maxPriceBound)}
+            </p>
+          </Group>
+        )}
+
+        <Group title={t("list.rating")}>
+          <Facet checked={minRating >= 4} count={ratingCount} onChange={onToggleRating}>{t("list.rating4")}</Facet>
+        </Group>
+
         <Group title={t("list.availability")}>
           <Facet checked={inStockOnly} count={stockCount} onChange={onToggleStock}>{t("list.inStockOnly")}</Facet>
         </Group>

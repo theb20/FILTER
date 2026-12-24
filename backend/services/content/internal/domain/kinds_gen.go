@@ -32,6 +32,13 @@ var Kinds = map[string]*Kind{
 		{Name: "sortOrder", Type: "int", Required: false, Min: 0, HasMin: true},
 		{Name: "published", Type: "bool", Required: false},
 	}},
+	"week_selection": {Key: "week_selection", Unique: "", Upper: false, Sort: "sortOrder", NoAuditData: false, Fields: []Field{
+		{Name: "title", Type: "str", Required: true},
+		{Name: "imageUrl", Type: "str", Required: true},
+		{Name: "link", Type: "str", Required: false},
+		{Name: "sortOrder", Type: "int", Required: false, Min: 0, HasMin: true},
+		{Name: "published", Type: "bool", Required: false},
+	}},
 	"offer": {Key: "offer", Unique: "", Upper: false, Sort: "sortOrder", NoAuditData: false, Fields: []Field{
 		{Name: "productId", Type: "uuid", Required: true},
 		{Name: "placement", Type: "enum", Required: true, Enum: []string{"week", "deal"}},
@@ -109,6 +116,7 @@ var Kinds = map[string]*Kind{
 		{Name: "author", Type: "str", Required: true},
 		{Name: "company", Type: "str", Required: false},
 		{Name: "verified", Type: "bool", Required: false},
+		{Name: "media", Type: "media", Required: false},
 		{Name: "status", Type: "enum", Required: true, Enum: []string{"pending", "published", "rejected"}},
 	}},
 	"contact_message": {Key: "contact_message", Unique: "", Upper: false, Sort: "", NoAuditData: true, Fields: []Field{
@@ -189,6 +197,9 @@ var Kinds = map[string]*Kind{
 		{Name: "items", Type: "items", Required: false},
 		{Name: "status", Type: "enum", Required: true, Enum: []string{"new", "in_progress", "quoted", "closed"}},
 		{Name: "note", Type: "text", Required: false},
+		{Name: "decision", Type: "enum", Required: false, Enum: []string{"accepted", "declined", "negotiation", "renewal"}},
+		{Name: "decisionNote", Type: "text", Required: false},
+		{Name: "decisionAt", Type: "str", Required: false},
 	}},
 }
 

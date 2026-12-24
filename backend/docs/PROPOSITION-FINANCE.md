@@ -35,7 +35,7 @@ Légende : **[EC]** = à valider par votre expert-comptable ; **[VOUS]** = déci
 | Services **construits** | `gateway`, `identity` (clients, entreprises, personnel, rôles, journal d'audit), `sourcing`, `catalog` (taxonomie, produits). Un dossier `content` existe sans code exploitable : je ne m'appuie pas dessus. |
 | Services **en contrat uniquement** (protos et routes provisoires, **aucun code**) | `order`, `payment`, `quote`, `pricing` (taux de change, règles de taxe), `fulfillment` (stock, expéditions), `cart`, `notification`, `support`. |
 | Ce que le contrat provisoire prévoit pour la vente | Commande (`placed → preparing → shipped → delivered / cancelled`) ; statut de paiement (`pending, paid, partially_refunded, refunded, failed, voided`) ; **facture** émise par le service Commandes (moment configurable : commande, expédition ou livraison) ; **avoirs** liés aux remboursements ; remboursements avec **canal** (moyen d'origine, virement, espèces, mobile money, avoir) et **raison** ; devis (brouillon → envoyé → accepté → converti). |
-| Paiement (contrat provisoire) | Moyens : `mobile_money`, `card`, `bank_transfer`, `cash_on_delivery`, `deferred_invoice`. **Un seul prestataire prévu au lancement : GeniusPay** (adaptateur remplaçable). Les deux derniers moyens sont **désactivés au lancement**. Statuts : `requires_action, processing, succeeded, failed, cancelled, expired, refunded, partially_refunded`. Journal des notifications du prestataire (`provider_events`) idempotent. Rapprochement **manuel** d'un paiement (`mark-paid`, permission `payments:reconcile`). Conditions de crédit par entreprise (plafond, délai). |
+| Paiement (contrat provisoire) | Moyens : `mobile_money`, `card`, `bank_transfer`, `cash_on_delivery`, `deferred_invoice`. **Un seul prestataire prévu au lancement : CinetPay** (adaptateur remplaçable). Les deux derniers moyens sont **désactivés au lancement**. Statuts : `requires_action, processing, succeeded, failed, cancelled, expired, refunded, partially_refunded`. Journal des notifications du prestataire (`provider_events`) idempotent. Rapprochement **manuel** d'un paiement (`mark-paid`, permission `payments:reconcile`). Conditions de crédit par entreprise (plafond, délai). |
 | Taxe | Règles dans le service `pricing` (taux en points de base par pays et type de client, exonération, autoliquidation, dates de validité). Le total d'une commande **fige** le taux et le montant appliqués. |
 | Événements existants (`events.v1`) | `OrderPlaced`, `OrderStatusChanged`, `OrderPaymentStatusChanged`, `OrderPaid`, `OrderCancelled`, `RefundRequested/Succeeded/Failed`, `PaymentSucceeded/Failed/Refunded`, … avec enveloppe (`event_id`, type, date, agrégat, trace, auteur). |
 | Mécanique d'événements | Écriture **dans la même transaction** que la donnée (outbox), relais vers NATS JetStream, consommateurs idempotents (`processed_events`), journal d'audit append-only déjà branché (flux `AUDIT`). |
@@ -90,7 +90,7 @@ Elle **reçoit** leurs événements, les **traduit en écritures** par des règl
                     │      ▲         │                │                                   │
                     │      │ webhooks│                └─ rattrapage (lecture gRPC) ◄─────┘
   Prestataire ──────┘      │         │
-  (GeniusPay)  ◄───────────┘         └─► pricing (taxes) ─ lu par order, figé dans les totaux
+  (CinetPay)   ◄───────────┘         └─► pricing (taxes) ─ lu par order, figé dans les totaux
                     └─► finance ──► écritures · trésorerie · budgets · fiscalité · KPI
 ```
 
@@ -514,7 +514,7 @@ Chaque phase : **autonome, testée, documentée, sécurisée, validée par vous 
 | 7 | Vous attendez des chiffres avant d'avoir des données fiables | Moyenne | écrans de qualité des données d'abord ; pas de tableau de bord prématuré |
 | 8 | Portée gigantesque → dérive | **Élevée** | phases validées, périmètre minimal, ce qui n'est pas décidé n'est pas construit |
 | 9 | Fraude interne (rembourser ou saisir pour soi) | Moyenne | maker-checker pour tous, alertes, audit |
-| 10 | Dépendance à un prestataire unique (GeniusPay) | Moyenne | abstraction multi-prestataires prévue ; continuité à décider |
+| 10 | Dépendance à un prestataire unique (CinetPay) | Moyenne | abstraction multi-prestataires prévue ; continuité à décider |
 | 11 | Écart entre « CA commercial » et « CA comptable » mal compris | Moyenne | écran de réconciliation expliquant chaque écart |
 | 12 | Surcharge de la saisie manuelle en F2 (activité réelle faible au départ) | Faible | commencer simple ; importer en lot si besoin |
 | 13 | Charge de l'exploitation (sauvegardes, clés, rotation) | Moyenne | procédure écrite, test de restauration |
@@ -535,7 +535,7 @@ Chaque phase : **autonome, testée, documentée, sécurisée, validée par vous 
 - **D6.** Traitement comptable du **compte de transit prestataire**, des **frais**, des **litiges** (provision ?), des **remboursements en attente**.
 
 **Paiements et flux** (dépendent du prestataire **[PRESTATAIRE]**)
-- **D7.** Le prestataire choisi (**GeniusPay**, au contrat provisoire) fournit-il : signature des webhooks, **frais par transaction**, **rapports de règlement**, API de vérification, gestion des litiges ? Pouvez-vous me donner **la documentation officielle** ? *Sans elle, S-C ne peut pas être conçue précisément.*
+- **D7.** CinetPay fournit-il : signature des webhooks, **frais par transaction**, **rapports de règlement**, API de vérification, gestion des litiges ? La documentation officielle doit être vérifiée pour les fonctions non encore utilisées. *Sans elle, S-C ne peut pas être conçue précisément.*
 - **D8.** **Prix d'achat des produits** : acceptez-vous d'ajouter un **coût d'achat** (accessible seulement aux rôles finance) au catalogue, pour permettre la marge brute ? Sinon la marge brute et le seuil de rentabilité restent indisponibles.
 - **D9.** Moyens de paiement au lancement (confirmé : `mobile_money`, `card`, `bank_transfer` ?) ; **paiement à la livraison** et **facture à terme B2B** : actifs un jour ? (Désactivés au lancement dans le contrat.)
 
@@ -606,4 +606,4 @@ Votre validation reçue : « exécute F1, puis F2 et F3 ». Les trois phases son
 - Tests exécutés : intégration PostgreSQL du service finance (immutabilité par SQL direct, double validation, numérotation concurrente, relevés, rapprochement), matrices de permissions au gateway, `tsc`/`eslint` propres, **E2E navigateur** F1/F2/F3 (deux utilisateurs, zéro erreur JS, numéro de compte jamais affiché).
 
 ### Décisions toujours ouvertes
-D1 modèle d'affaires, D3–D6 **[EC]** (plan de comptes réel, TVA, règles de numérotation, dates d'exercice — valeurs de test en attendant), D7 documentation GeniusPay, D8 coût d'achat, emplacement S3, seuil de double validation (0 pour l'instant). **F4–F7 n'ont pas commencé** et attendent votre validation de F1–F3.
+D1 modèle d'affaires, D3–D6 **[EC]** (plan de comptes réel, TVA, règles de numérotation, dates d'exercice — valeurs de test en attendant), D7 vérification de la documentation CinetPay, D8 coût d'achat, emplacement S3, seuil de double validation (0 pour l'instant). **F4–F7 n'ont pas commencé** et attendent votre validation de F1–F3.

@@ -25,5 +25,5 @@ export function useStorefront() {
   const ratings = useAsync(() => fetchRatings().catch(() => []), [lang]).data ?? [];
   const index = useMemo(() => indexOffers(offers, now), [offers, now]);
   const byRating = useMemo(() => ratingsById(ratings), [ratings]);
-  return { ...index, rating: (id) => byRating.get(id) ?? null };
+  return { ...index, byRating, rating: (id) => byRating.get(id) ?? null };
 }

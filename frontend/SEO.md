@@ -41,7 +41,7 @@ Aucun classement n'est garanti ; les effets se mesurent dans la Search Console a
 | P2 | Données structurées | `Product` réduit (nom, SKU) ; rien sur l'accueil | Pas d'éligibilité aux résultats enrichis | Faible | Fait : `Product` (image, description, offre XOF si prix fixe), `BreadcrumbList`, `WebSite`, `Organization` |
 | P2 | Pages catégorie/marque/secteur | Titre H1 et `<title>` génériques | Pages d'entrée peu distinctes | Faible | Fait : titre, description et canonique propres |
 | P2 | Pages catalogue à paramètres | `/category?cat=…` non pré-rendables (fichiers statiques par chemin) | Canonique posée seulement après JavaScript | Moyen | **Recommandé** : adresses `/categorie/<slug>`, `/marque/<slug>`, `/secteur/<slug>` |
-| P3 | Marque | « Holding Ledan & Associé » (logo, organisation) vs « FilterFinder » (titres) vs domaine `expertises-services-holding` | Signal de marque dispersé | — | **À décider** (voir Points à confirmer) |
+| P3 | Marque | « Expertises Services Holding » dans les titres et le domaine | Nom de marque uniforme | — | Fait : titres, descriptions, `og:site_name` et `WebSite` harmonisés |
 | P3 | Code | Clé `nav.account` en double dans les 3 traductions ; ESLint absent du projet | Qualité | Faible | À corriger par l'équipe |
 
 ## Modifications effectuées
@@ -109,8 +109,7 @@ Après déploiement : vérifier `https://expertises-services-holding.com/robots.
 
 ## Points à confirmer
 
-- **Nom à mettre en avant** : « FilterFinder » (titres actuels, `WebSite`) ou « Holding Ledan & Associé » (logo, organisation,
-  `og:site_name` à aligner) ? Le domaine ne reprend ni l'un ni l'autre.
+- **Nom de l'organisation** : la donnée structurée `Organization` reprend le nom saisi dans les informations du site au backoffice.
 - `https://www.expertises-services-holding.com` répond 404 : rediriger le `www` vers le domaine nu.
 - `*.web.app` / `*.firebaseapp.com` servent le même site : la canonique pointe vers `.com` ; une redirection côté
   hébergement serait plus nette.

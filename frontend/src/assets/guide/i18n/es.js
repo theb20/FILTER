@@ -30,7 +30,7 @@ export default {
 
   "guide.home.title": "Inicio",
   "guide.home.summary": "Búsqueda, idioma, carrito, familias de productos y sectores.",
-  "guide.home.intro.title": "Bienvenido a FilterFinder",
+  "guide.home.intro.title": "Bienvenido a Expertises Services Holding",
   "guide.home.intro.text": "Encuentre el filtro industrial adecuado en pocos clics. Esta visita de un minuto muestra dónde está cada cosa. Pulse Esc para salir en cualquier momento.",
   "guide.home.search.title": "Buscar por referencia",
   "guide.home.search.text": "Escriba una referencia o una palabra clave y el catálogo se abre con los productos que coinciden.",

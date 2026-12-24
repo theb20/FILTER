@@ -45,13 +45,11 @@ export default async function NewProductPage({ searchParams }: { searchParams: P
     adminGet<SectorPage>("/admin/sectors", here, { query: { pageSize: 100 } }),
   ]);
   return (
-    <div className="max-w-3xl">
+    <div className="w-full min-w-0">
       <PageHeader breadcrumb={[{ label: "Produits", href: "/products" }, { label: "Nouveau" }]} title="Ajouter un produit" subtitle="Le produit est créé en brouillon ; il sera publié quand sa fiche sera complète." />
-      <Card>
-        <ActionForm action={createProduct} submit="Créer le produit (brouillon)">
-          <ProductForm categoryId={cat.id} categoryName={t(cat.name)} defs={defs} brands={brands.items} sectors={sectors.items} />
-        </ActionForm>
-      </Card>
+      <ActionForm action={createProduct} submit="Créer le produit (brouillon)" className="space-y-6">
+        <ProductForm categoryId={cat.id} categoryName={t(cat.name)} defs={defs} brands={brands.items} sectors={sectors.items} />
+      </ActionForm>
     </div>
   );
 }

@@ -35,7 +35,16 @@ func (s *Server) errorHandler(ctx context.Context, w http.ResponseWriter, r *htt
 		}
 	case errors.As(err, &valErr):
 		p = problem.From(apperr.Validation("données invalides"), trace)
-		p.Errors = append(p.Errors, problem.FieldError{Code: apperr.CodeValidation, Message: "une valeur ne respecte pas le contrat de l'API"})
+		for _, field := range valErr.Fields {
+			p.Errors = append(p.Errors, problem.FieldError{
+				Code:    apperr.CodeValidation,
+				Message: "Valeur invalide pour « " + field.Name + " ».",
+				Field:   field.Name,
+			})
+		}
+		if len(p.Errors) == 0 {
+			p.Errors = append(p.Errors, problem.FieldError{Code: apperr.CodeValidation, Message: "une valeur ne respecte pas le contrat de l'API"})
+		}
 	case errors.As(err, &decReq), errors.As(err, &decPar):
 		// requête malformée : JSON invalide, champ inconnu, type erroné, en-tête requis absent
 		p = problem.New(http.StatusBadRequest, apperr.CodeValidation, "Requête invalide : elle ne respecte pas le contrat de l'API.", trace)

@@ -38,6 +38,18 @@ export default function CookiePopup() {
     requestAnimationFrame(() => setIsAnimating(true));
   }, []);
 
+  // « Gérer les cookies » (pied de page) : rouvre le bandeau directement sur les réglages détaillés.
+  useEffect(() => {
+    const open = () => {
+      previouslyFocused.current = document.activeElement;
+      setShowSettings(true);
+      setIsVisible(true);
+      requestAnimationFrame(() => setIsAnimating(true));
+    };
+    window.addEventListener("ff:cookie-settings", open);
+    return () => window.removeEventListener("ff:cookie-settings", open);
+  }, []);
+
   useEffect(() => {
     if (isAnimating && mainActionRef.current) {
       mainActionRef.current.focus();

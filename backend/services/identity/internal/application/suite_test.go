@@ -36,6 +36,7 @@ func TestSuite(t *testing.T) {
 		{"StaffRefreshRotationRejeuEtDeconnexion", testStaffRefreshRotationRejeuEtDeconnexion},
 		{"StaffUnCodeTOTPNePasseQuUneFoisEnConcurrence", testStaffUnCodeTOTPNePasseQuUneFoisEnConcurrence},
 		{"StaffDeconnexionDeToutesLesSessions", testStaffDeconnexionDeToutesLesSessions},
+		{"BrisDeGlace2FAOperateur", testBrisDeGlace2FAOperateur},
 		{"AdminRolesCRUD", testAdminRolesCRUD},
 		{"AdminRolesSystemEtAttribues", testAdminRolesSystemEtAttribues},
 		{"AdminRolesListeRechercheEtPagination", testAdminRolesListeRechercheEtPagination},

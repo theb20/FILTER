@@ -300,8 +300,14 @@ message GuidePreferences {
   repeated string seen = 3; // identifiants des visites déjà faites (≤ 200)
 }
 
+// Boutique : catégories préférées du client (slugs du catalogue, ≤ 20), pour personnaliser l'accueil.
+message ShopPreferences {
+  repeated string categories = 1;
+}
+
 message Preferences {
   GuidePreferences guide = 1;
+  ShopPreferences shop = 2;
 }
 
 message GetPreferencesRequest {
@@ -868,7 +874,7 @@ service IdentityService {
   rpc ListMyDataRequests(ListMyDataRequestsRequest) returns (ListMyDataRequestsResponse);
   rpc ListDataRequests(ListDataRequestsRequest) returns (ListDataRequestsResponse);
   rpc ProcessDataRequest(ProcessDataRequestRequest) returns (ProcessDataRequestResponse);
-  // Clés publiques pour la vérification locale des JWT par le gateway (audience : customer | staff).
+  // Clés publiques pour la vérification locale des JWT par le gateway (audience : customer | staff | staff-challenge).
   // Préférences d'interface du compte connecté (personnel ou client), synchronisées entre appareils.
   rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse);
   // Appareils connectés : sessions ACTIVES du compte (famille de jetons non révoquée et non expirée), avec l'appareil et

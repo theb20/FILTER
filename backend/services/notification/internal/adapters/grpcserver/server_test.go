@@ -109,9 +109,9 @@ func TestUnblockRefusesWhatIsNotAnAddress(t *testing.T) {
 func TestPreviewNamesTheUnknownPlaceholders(t *testing.T) {
 	engine := application.New(application.Config{
 		FieldNames: fieldNames{},
-		Brand:      domain.Brand{Name: "FilterFinder", BaseURL: "https://exemple.be"},
+		Brand:      domain.Brand{Name: "Expertises Services Holding", BaseURL: "https://exemple.be"},
 	})
-	s := &Server{Store: &fakeStore{}, Preview: engine, Brand: domain.Brand{Name: "FilterFinder", BaseURL: "https://exemple.be"}}
+	s := &Server{Store: &fakeStore{}, Preview: engine, Brand: domain.Brand{Name: "Expertises Services Holding", BaseURL: "https://exemple.be"}}
 	res, err := s.PreviewTemplate(context.Background(), &notificationv1.PreviewTemplateRequest{
 		Template: &notificationv1.Template{
 			Key: "account.password_reset", Locale: "fr", Subject: "Code {code}",

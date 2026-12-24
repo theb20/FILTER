@@ -1,7 +1,7 @@
 // Généré depuis la spécification des collections de contenu : même source que le contrat, le service et le gateway.
 // Les écrans « contenu » du backoffice (liste, création, détail) sont pilotés par ces descriptions.
 
-export type FieldType = string; // str | text | slug | code | loc | int | num | bool | url | email | ts | uuid | enum:a|b | strs | uuids | items
+export type FieldType = string; // str | text | slug | code | loc | int | num | bool | url | email | ts | uuid | enum:a|b | strs | media | uuids | items
 export type FieldDef = { name: string; type: FieldType; label: string; req: boolean; labels?: Record<string, string>; help?: string; long?: boolean; ro?: boolean; gated?: boolean; img?: boolean; ref?: string; min?: number; max?: number };
 export type KindDef = {
   slug: string; kind: string; title: string; single: string; perm: { read: string; write: string }; summary: string[];
@@ -116,6 +116,24 @@ export const CONTENT_KINDS: KindDef[] = [
    {"name": "link", "type": "str", "label": "Lien au clic (site du partenaire, facultatif)", "req": false},
    {"name": "sortOrder", "type": "int", "label": "Ordre d'affichage", "req": false, "min": 0},
    {"name": "published", "type": "bool", "label": "Affiché sur le site", "req": false}
+  ]
+ },
+ {
+  "slug": "week-selections",
+  "kind": "week_selection",
+  "title": "Sélections de la semaine",
+  "single": "Sélection",
+  "perm": {"read": "content:read", "write": "content:write"},
+  "summary": ["title"],
+  "ops": ["list", "get", "create", "update", "delete"],
+  "publish": null,
+  "updateFields": null,
+  "fields": [
+   {"name": "title", "type": "str", "label": "Titre affiché sur l'image (ex. « Un Noël grand écran »)", "req": true},
+   {"name": "imageUrl", "type": "str", "label": "Image (format carré conseillé)", "req": true, "img": true},
+   {"name": "link", "type": "str", "label": "Lien au clic (ex. /category?brand=Samsung ou https://…)", "req": false},
+   {"name": "sortOrder", "type": "int", "label": "Ordre d'affichage", "req": false, "min": 0},
+   {"name": "published", "type": "bool", "label": "Affichée sur le site", "req": false}
   ]
  },
  {
@@ -720,6 +738,13 @@ export const CONTENT_KINDS: KindDef[] = [
     "req": false
    },
    {
+    "name": "media",
+    "type": "media",
+    "label": "Photos et vidéos de l'avis",
+    "req": false,
+    "help": "Le compte doit aussi disposer de la permission media:write pour téléverser les fichiers."
+   },
+   {
     "name": "status",
     "type": "enum:pending|published|rejected",
     "label": "Statut",
@@ -1014,6 +1039,34 @@ export const CONTENT_KINDS: KindDef[] = [
     "label": "Note interne",
     "req": false,
     "long": true
+   },
+   {
+    "name": "decision",
+    "type": "enum:accepted|declined|negotiation|renewal",
+    "label": "Réponse du client",
+    "req": false,
+    "ro": true,
+    "labels": {
+     "accepted": "Accepté",
+     "declined": "Refusé",
+     "negotiation": "Demande de négociation",
+     "renewal": "Demande de reconduction"
+    }
+   },
+   {
+    "name": "decisionNote",
+    "type": "text",
+    "label": "Message du client",
+    "req": false,
+    "long": true,
+    "ro": true
+   },
+   {
+    "name": "decisionAt",
+    "type": "str",
+    "label": "Répondu le",
+    "req": false,
+    "ro": true
    }
   ]
  }

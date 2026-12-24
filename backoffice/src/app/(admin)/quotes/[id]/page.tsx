@@ -98,6 +98,17 @@ export default async function QuoteDetailPage({ params, searchParams }: { params
         subtitle={`Reçue le ${new Date(d.createdAt).toLocaleString("fr-FR")}${str(d.reference) ? ` · Réf. client ${str(d.reference)}` : ""} · ${items.length} article${items.length > 1 ? "s" : ""} demandé${items.length > 1 ? "s" : ""}`}
         action={<Badge tone={QUOTE_TONE[s]}>{QUOTE_STATUS[s]}</Badge>} />
       {ok === "updated" && <Notice kind="ok">Modifications enregistrées.</Notice>}
+      {str(d.decision) && (
+        // Réponse du client au devis envoyé : en tête de page, c'est la prochaine chose à traiter.
+        <div className={`rounded-xl border p-4 ${str(d.decision) === "accepted" ? "border-ok/40 bg-ok/5" : str(d.decision) === "declined" ? "border-danger/40 bg-danger/5" : "border-action-dark/40 bg-action/10"}`}>
+          <p className="font-semibold text-night">
+            {{ accepted: "✓ Le client a accepté le devis", declined: "Le client a refusé le devis", negotiation: "⚠ Le client demande une négociation", renewal: "⚠ Le client demande la reconduction du devis" }[str(d.decision)] ?? str(d.decision)}
+            {str(d.decisionAt) && <span className="ml-2 text-sm font-normal text-slate">le {new Date(str(d.decisionAt)).toLocaleString("fr-FR")}</span>}
+          </p>
+          {str(d.decisionNote) && <p className="mt-2 whitespace-pre-line text-sm text-night">« {str(d.decisionNote)} »</p>}
+          {(str(d.decision) === "negotiation" || str(d.decision) === "renewal") && <p className="mt-2 text-xs text-slate">Modifiez le devis ci-dessous puis renvoyez-le : le client pourra de nouveau l&apos;accepter, le négocier ou le refuser.</p>}
+        </div>
+      )}
       <QuoteStudio requestId={id} pay={pay} company={company} canWrite={canWrite} initial={initial} sentAt={sentAt} history={history} suggested={suggested}
         customer={{ name: str(d.name), email, company: str(d.company), phone: str(d.phone), attention: str(d.attention), jobTitle: str(d.jobTitle), address: str(d.address), subject: str(d.subject), reference: str(d.reference), message: str(d.message), createdAt: d.createdAt }} />
       {payPage && (sentAt || payments.length > 0) && (
