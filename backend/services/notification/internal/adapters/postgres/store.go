@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/theb20/FILTER/backend/pkg/outbox"
+	"github.com/theb20/FILTER/backend/pkg/pgxtx"
 	"github.com/theb20/FILTER/backend/services/notification/internal/application"
 	"github.com/theb20/FILTER/backend/services/notification/internal/domain"
 )
@@ -47,7 +48,7 @@ var (
 )
 
 func New(ctx context.Context, url string) (*Store, error) {
-	p, err := pgxpool.New(ctx, url)
+	p, err := pgxtx.NewPool(ctx, url)
 	if err != nil {
 		return nil, err
 	}
